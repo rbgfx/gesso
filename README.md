@@ -9,7 +9,7 @@
   <a href="LICENSE.txt"><img src="https://img.shields.io/badge/license-MIT-750014.svg" alt="License"></a>
 </p>
 
-[Features](#features) · [Installation](#installation) · [Quick Start](#quick-start) · [Browser](#browser) · [CLI](#cli)
+[Features](#features) · [Installation](#installation) · [Quick Start](#quick-start) · [Methods](#methods) · [Browser](#browser) · [CLI](#cli)
 
 ***
 
@@ -163,9 +163,25 @@ Gesso.run(width: 480, height: 320, runner: :window) do
 end
 ~~~
 
-Call `no_loop` when a sketch draws a still picture. The window stays open, and `redraw` draws one more frame, for example from a `mouse_pressed` handler.
+Call `no_loop` when a sketch draws a still picture. The window stays open, and `redraw` draws one more frame, for example from a `mouse_pressed` handler. `no_loop false` continues the animation. This game pauses with P and shows its name in the title bar:
 
-As in Processing, the transform is reset at the start of every frame. Fill, stroke, and mode settings are kept.
+~~~ruby
+Gesso.run(width: 320, height: 200, runner: :window) do
+  paused = false
+  title "Bouncer"
+  key_pressed { no_loop(paused = !paused) if key == :p }
+
+  draw do
+    background 16, 24, 39
+    circle width / 2 + Math.sin(millis / 200.0) * 100, height / 2, 20
+    text_size 16
+    text_align :right
+    text "FRAME #{frame_count}", width - 10, 10
+  end
+end
+~~~
+
+As in Processing, the transform is reset at the start of every frame, so call `translate`, `rotate`, and `scale` in `draw`. Fill, stroke, and mode settings are kept.
 
 Install the optional [Flipbook](https://github.com/rbgfx/flipbook) gem to record the next frames as an animated GIF:
 
@@ -180,6 +196,8 @@ Gesso.run(width: 320, height: 200) do
 end
 ~~~
 
+`save_gif` also works while a sketch runs, for example from a `key_pressed` handler. It raises an error while a recording is active, so check that `gif_frames_remaining` is `nil` first: a key that is held down can call the handler repeatedly.
+
 For a top-level sketch file, load the automatic DSL:
 
 ~~~ruby
@@ -192,6 +210,28 @@ draw do
   circle 160, 100, 30
 end
 ~~~
+
+Such a file only describes the sketch. Start it with `gesso run sketch.rb`, not with `ruby sketch.rb`.
+
+## Methods
+
+| Purpose | Methods |
+| --- | --- |
+| Sketch | `size`, `title`, `setup`, `draw`, `gui`, `frame_rate`, `frame_count`, `millis`, `no_loop`, `redraw`, `full_screen`, `cursor`, `no_cursor`, `width`, `height` |
+| Input | `mouse_x`, `mouse_y`, `pmouse_x`, `pmouse_y`, `mouse_pressed?`, `key`, `key_pressed?`, and the handlers `mouse_pressed`, `mouse_released`, `mouse_moved`, `mouse_dragged`, `mouse_wheel`, `key_pressed`, `key_released` |
+| Shapes | `point`, `line`, `rect`, `square`, `circle`, `ellipse`, `triangle`, `quad`, `arc`, `bezier`, `begin_shape`, `vertex`, `bezier_vertex`, `curve_vertex`, `end_shape` |
+| Style | `background`, `fill`, `no_fill`, `stroke`, `no_stroke`, `stroke_weight`, `stroke_cap`, `stroke_join`, `rect_mode`, `ellipse_mode`, `color_mode`, `color`, `lerp_color` |
+| Text | `text`, `text_size`, `text_align`, `text_width`, `text_font` |
+| Images | `load_image`, `image`, `tint`, `no_tint`, `create_graphics`, `get`, `set`, `save`, `save_gif`, `gif_frames_remaining`, `shader_background` |
+| Transforms | `translate`, `rotate`, `scale`, `push`, `pop`, `reset_matrix` |
+| Numbers | `random`, `random_seed`, `noise`, `noise_seed`, `map`, `lerp`, `constrain`, `dist`, `degrees`, `radians` |
+
+Some of them differ from Processing:
+
+- `circle` takes the center and a radius, not a diameter.
+- `ellipse` takes the top-left corner of its bounding box. `ellipse_mode :center` selects the center.
+- `push` and `pop` save only the transform, not the styles.
+- `text` places the top of the first line at `y`. `text_align :left, :baseline` places the baseline there.
 
 ## CLI
 

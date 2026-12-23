@@ -669,6 +669,38 @@ RSpec.describe Gesso do
     expect([drawn, sketch.get(0, 0)[0]]).to eq([2, 200])
   end
 
+  it "animates again after no_loop is turned off" do
+    sketch = Gesso::Sketch.new(width: 2, height: 2)
+    drawn = 0
+    paused = false
+    sketch.draw { drawn += 1 }
+    sketch.key_pressed { sketch.no_loop(paused = !paused) }
+    counts = 3.times.map do
+      2.times { sketch.frame }
+      sketch.handle(type: :key_press, key: :p)
+      drawn
+    end
+
+    expect(counts).to eq([2, 2, 4])
+  end
+
+  it "names the window with title" do
+    require "rbgl"
+    options = nil
+    allow(RBGL::GUI::Window).to receive(:new).and_wrap_original do |original, **arguments|
+      options = arguments
+      original.call(**arguments)
+    end
+    Dir.mktmpdir do |directory|
+      [nil, "Breakout"].each do |name|
+        sketch = Gesso::Sketch.new(width: 2, height: 2)
+        sketch.setup { sketch.title(name) } if name
+        Gesso::Runner::Window.run(sketch, backend: :file, output_dir: directory)
+        expect(options[:title]).to eq(name || "gesso")
+      end
+    end
+  end
+
   it "fills concave polygons and shapes that reach over the canvas" do
     sketch = Gesso::Sketch.new(width: 6, height: 4)
     sketch.no_stroke

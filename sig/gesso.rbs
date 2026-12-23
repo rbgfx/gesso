@@ -16,7 +16,8 @@ module Gesso
     def full_screen: (?boolish enabled) -> untyped
     def cursor: () -> untyped
     def no_cursor: () -> untyped
-    def no_loop: () -> untyped
+    def title: (?String? text) -> String
+    def no_loop: (?boolish enabled) -> untyped
     def redraw: () -> untyped
     def key_pressed?: (?(Symbol | String) key) -> bool
     def mouse_wheel: () { (Float amount) -> untyped } -> untyped

@@ -52,6 +52,7 @@ module Gesso
       @handlers = Hash.new { |hash, key| hash[key] = [] }
       @ui_events = []
       @window_settings = {}
+      @title = "gesso"
       @shader_cache = {}
     end
 
@@ -99,8 +100,15 @@ module Gesso
     def mouse_dragged(&block) = @handlers[:mouse_dragged] << block
     def mouse_wheel(&block) = @handlers[:mouse_wheel] << block
 
+    # Names the native window. Set it before the first frame.
+    def title(text = nil)
+      return @title unless text
+
+      @title = text.to_s
+    end
+
     # Draws only one frame, and then only after a call to redraw or while a gui control is used.
-    def no_loop = (@looping = false)
+    def no_loop(enabled = true) = (@looping = !enabled)
     def redraw = (@redraw = true)
 
     # Take effect in a native window. Rendering to images and the browser ignore them.
@@ -778,7 +786,7 @@ module Gesso
         require "rbgl"
         sketch.prepare!
         options = backend.to_sym == :file ? { format: :ppm, max_frames: frames || 1, output_dir: output_dir } : {}
-        window = RBGL::GUI::Window.new(width: sketch.width, height: sketch.height, title: "gesso", backend: backend, **options)
+        window = RBGL::GUI::Window.new(width: sketch.width, height: sketch.height, title: sketch.title, backend: backend, **options)
         until window.should_close?
           started = Process.clock_gettime(Process::CLOCK_MONOTONIC)
           sketch.apply_window_settings(window)

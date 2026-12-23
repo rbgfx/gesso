@@ -6,7 +6,8 @@
 - Stop clicks, drags, wheel steps, and typing on a `gui` panel from also reaching the sketch.
 - Add `create_graphics` to draw on an offscreen layer that `image` accepts.
 - Add `tint` and `no_tint` to color and fade images.
-- Add `no_loop` and `redraw` for sketches that draw a still picture.
+- Add `title` to name the window.
+- Add `no_loop` and `redraw` for sketches that draw a still picture. `no_loop false` continues the animation.
 - Accept keyword arguments in top-level sketches, as in `end_shape close: false` and `save_gif "a.gif", frames: 30`.
 - Finish `save_gif` recordings in `gesso render`, add `gesso --help`, and explain wrong arguments in one line.
 - Add `bezier`, `bezier_vertex`, and `curve_vertex`.
@@ -18,8 +19,8 @@
 - Add `key_pressed?` to check whether a key is held while drawing.
 - Add the `mouse_wheel` handler, and stop wheel steps on X11 from counting as mouse presses.
 - Draw thick strokes, `noise`, and `shader_background` several times faster.
-- Reset the transform at the start of every frame, as Processing does.
-- Apply the current transform to `image` and `text`.
+- Reset the transform at the start of every frame, as Processing does. Move `translate`, `rotate`, and `scale` calls from `setup` to `draw`, and keep movement in a variable instead of adding it up with `translate`.
+- Apply the current transform to `image` and `text`. Remove offsets that you added to their positions to follow the transform.
 - Report the mouse position of the previous frame from `pmouse_x` and `pmouse_y` while drawing, and update the position on presses and releases.
 - Fill polygons without gaps along shared edges and slanted sides.
 - Keep the outline of large ellipses on the edge of the fill.
