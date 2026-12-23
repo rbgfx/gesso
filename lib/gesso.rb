@@ -126,8 +126,11 @@ module Gesso
     end
 
     def handle(event)
-      @ui_events << event if @gui_block
       type = event[:type]&.to_sym
+      # X11 reports each wheel step as a press and a release of buttons 4 to 7.
+      return if %i[mouse_press mouse_release].include?(type) && (4..7).cover?(event[:button])
+
+      @ui_events << event if @gui_block
       if %i[mouse_move mouse_press mouse_release].include?(type) && event[:x] && event[:y]
         @pmouse_x, @pmouse_y, @mouse_x, @mouse_y = @mouse_x, @mouse_y, event[:x], event[:y]
       end

@@ -9,7 +9,7 @@
 - Fill translucent shapes about four times faster on areas of few colors, including a `rect` that fades the whole canvas.
 - Add `color` and `lerp_color` to build colors that `fill`, `stroke`, `background`, and `set` accept in any color mode.
 - Add the `:open`, `:chord`, and `:pie` arc modes, and draw arcs whose angles are integers.
-- Add the `mouse_wheel` handler.
+- Add the `mouse_wheel` handler, and stop wheel steps on X11 from counting as mouse presses.
 - Draw thick strokes, `noise`, and `shader_background` several times faster.
 - Reset the transform at the start of every frame, as Processing does.
 - Apply the current transform to `image` and `text`.

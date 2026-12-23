@@ -412,6 +412,17 @@ RSpec.describe Gesso do
     expect { sketch.arc(0, 0, 1, 1, 0, 1, :slice) }.to raise_error(ArgumentError, /arc mode/)
   end
 
+  it "does not report X11 wheel steps as mouse presses" do
+    sketch = Gesso::Sketch.new
+    presses = 0
+    sketch.mouse_pressed { presses += 1 }
+    [1, 4, 5, nil].each { |button| sketch.handle({ type: :mouse_press, x: 1, y: 1, button: button }.compact) }
+    expect(presses).to eq(2)
+
+    sketch.handle(type: :mouse_release, x: 1, y: 1, button: 4)
+    expect(sketch.mouse_pressed?).to be(true)
+  end
+
   it "passes wheel movement to mouse_wheel handlers" do
     sketch = Gesso::Sketch.new
     total = 0
