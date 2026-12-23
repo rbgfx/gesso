@@ -241,12 +241,34 @@ module Gesso
     def triangle(*points) = polygon(points.each_slice(2).to_a)
     def quad(*points) = polygon(points.each_slice(2).to_a)
 
+    def bezier(x1, y1, control_x1, control_y1, control_x2, control_y2, x2, y2)
+      polygon(bezier_points([x1, y1], [control_x1, control_y1], [control_x2, control_y2], [x2, y2]), close: false)
+    end
+
     def begin_shape
       @shape = []
+      @curve = []
     end
 
     def vertex(x, y)
       @shape << [x, y]
+    end
+
+    def bezier_vertex(control_x1, control_y1, control_x2, control_y2, x, y)
+      raise RuntimeError, "bezier_vertex requires a vertex before it" if @shape.empty?
+
+      @shape.concat(bezier_points(@shape.last, [control_x1, control_y1], [control_x2, control_y2], [x, y]).drop(1))
+    end
+
+    # The curve passes through every point except the first and the last, which only set its direction.
+    def curve_vertex(x, y)
+      @curve = [*@curve.last(3), [x, y]]
+      return if @curve.length < 4
+
+      before, first, last, after = @curve
+      @shape << first if @shape.empty?
+      controls = [first.zip(last, before).map { |at, to, from| at + (to - from) / 6.0 }, last.zip(after, first).map { |at, to, from| at - (to - from) / 6.0 }]
+      @shape.concat(bezier_points(first, *controls, last).drop(1))
     end
 
     def end_shape(close: true)
@@ -466,6 +488,17 @@ module Gesso
       when 3 then [low, down, brightness]
       when 4 then [up, low, brightness]
       else [brightness, low, down]
+      end
+    end
+
+    def bezier_points(first, control1, control2, last)
+      a, b, c, d = @matrix
+      length = [first, control1, control2, last].each_cons(2).sum { |from, to| dist(*from, *to) }
+      count = [(length * [Math.hypot(a, b), Math.hypot(c, d)].max / 4).ceil, 8].max
+      (0..count).map do |index|
+        t = index.to_f / count
+        u = 1 - t
+        [0, 1].map { |axis| u**3 * first[axis] + 3 * u * u * t * control1[axis] + 3 * u * t * t * control2[axis] + t**3 * last[axis] }
       end
     end
 

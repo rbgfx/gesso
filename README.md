@@ -81,6 +81,18 @@ Gesso.run(width: 320, height: 200) do
 end
 ~~~
 
+`bezier` draws a curve between two points. Inside `begin_shape` and `end_shape`, `bezier_vertex` and `curve_vertex` add curved sides:
+
+~~~ruby
+no_fill
+stroke 255
+bezier 40, 160, 100, 20, 220, 180, 280, 40
+
+begin_shape
+[[40, 40], [40, 40], [120, 120], [200, 60], [280, 160], [280, 160]].each { |x, y| curve_vertex x, y }
+end_shape close: false
+~~~
+
 As in Processing, the transform is reset at the start of every frame. Fill, stroke, and mode settings are kept.
 
 Install the optional [Flipbook](https://github.com/rbgfx/flipbook) gem to record the next frames as an animated GIF:

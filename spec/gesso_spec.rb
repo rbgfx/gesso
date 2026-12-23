@@ -435,6 +435,40 @@ RSpec.describe Gesso do
     expect(sketch.canvas[6, 1]).to eq([0, 0, 0, 255])
   end
 
+  it "draws bezier curves through their end points" do
+    sketch = Gesso::Sketch.new(width: 40, height: 40)
+    sketch.background 0
+    sketch.stroke 255
+    sketch.no_fill
+    sketch.bezier 5, 35, 5, 5, 35, 5, 35, 35
+
+    expect([[5, 35], [20, 12], [20, 13], [35, 35]].map { |x, y| sketch.get(x, y)[0] }).to eq([255, 0, 255, 255])
+    sketch.fill 255, 0, 0
+    sketch.bezier 5, 35, 5, 5, 35, 5, 35, 35
+    expect(sketch.get(20, 25)).to eq([255, 0, 0, 255])
+  end
+
+  it "adds curved sides to shapes" do
+    sketch = Gesso::Sketch.new(width: 40, height: 40)
+    draw = lambda do |&vertices|
+      sketch.background 0
+      sketch.stroke 255
+      sketch.no_fill
+      sketch.begin_shape
+      vertices.call
+      sketch.end_shape close: false
+      sketch.canvas.bytes
+    end
+    curve = draw.call { sketch.vertex(5, 35); sketch.bezier_vertex(5, 5, 35, 5, 35, 35) }
+    sketch.background 0
+    sketch.bezier 5, 35, 5, 5, 35, 5, 35, 35
+    expect(curve).to eq(sketch.canvas.bytes)
+
+    draw.call { [[2, 2], [5, 30], [20, 8], [35, 30], [38, 2]].each { |point| sketch.curve_vertex(*point) } }
+    expect([[5, 30], [20, 8], [35, 30], [2, 2], [38, 2]].map { |x, y| sketch.get(x, y)[0] }).to eq([255, 255, 255, 0, 0])
+    expect { draw.call { sketch.bezier_vertex(1, 2, 3, 4, 5, 6) } }.to raise_error(RuntimeError, /vertex before/)
+  end
+
   it "renders and caches shader backgrounds" do
     sketch = Gesso::Sketch.new(width: 2, height: 2)
     sketch.instance_eval do

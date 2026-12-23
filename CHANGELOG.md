@@ -2,6 +2,7 @@
 
 ## [Unreleased]
 
+- Add `bezier`, `bezier_vertex`, and `curve_vertex`.
 - Fade the canvas with a translucent `rect` about four times faster.
 - Add `color` and `lerp_color` to build colors that `fill`, `stroke`, `background`, and `set` accept in any color mode.
 - Add the `:open`, `:chord`, and `:pie` arc modes, and draw arcs whose angles are integers.
