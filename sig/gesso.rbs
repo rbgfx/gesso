@@ -9,6 +9,7 @@ module Gesso
     def curve_vertex: (Numeric x, Numeric y) -> untyped
     def no_loop: () -> untyped
     def redraw: () -> untyped
+    def key_pressed?: (?(Symbol | String) key) -> bool
     def mouse_wheel: () { (Float amount) -> untyped } -> untyped
     def save_gif: (String path, ?frames: Integer, ?fps: Numeric, ?loop: bool | Integer) -> String
     def gif_frames_remaining: () -> Integer?

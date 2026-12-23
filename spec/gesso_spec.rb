@@ -412,6 +412,19 @@ RSpec.describe Gesso do
     expect { sketch.arc(0, 0, 1, 1, 0, 1, :slice) }.to raise_error(ArgumentError, /arc mode/)
   end
 
+  it "reports which keys are held" do
+    sketch = Gesso::Sketch.new
+    expect(sketch.key_pressed?).to be(false)
+    sketch.handle(type: :key_press, key: :left)
+    sketch.handle(type: :key_press, key: :a)
+    expect([sketch.key_pressed?, sketch.key_pressed?(:left), sketch.key_pressed?("a"), sketch.key_pressed?(:b)]).to eq([true, true, true, false])
+
+    sketch.handle(type: :key_release, key: :a)
+    expect([sketch.key_pressed?(:a), sketch.key_pressed?(:left)]).to eq([false, true])
+    sketch.handle(type: :blur)
+    expect(sketch.key_pressed?).to be(false)
+  end
+
   it "does not report X11 wheel steps as mouse presses" do
     sketch = Gesso::Sketch.new
     presses = 0

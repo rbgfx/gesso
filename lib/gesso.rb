@@ -28,6 +28,7 @@ module Gesso
       @pmouse_x = @pmouse_y = 0
       @frame_mouse = [0, 0]
       @pressed = false
+      @held_keys = {}
       @fill = Paint.new([255, 255, 255, 255])
       @stroke = Paint.new([0, 0, 0, 255])
       @color_mode = :rgb
@@ -141,8 +142,9 @@ module Gesso
       when :mouse_press then @pressed = true; @handlers[:mouse_pressed].each(&:call)
       when :mouse_release then @pressed = false; @handlers[:mouse_released].each(&:call)
       when :scroll then @handlers[:mouse_wheel].each { |handler| handler.call(event[:dy].to_f) }
-      when :key_press then @key = event[:key]; @handlers[:key_pressed].each(&:call)
-      when :key_release then @key = event[:key]; @handlers[:key_released].each(&:call)
+      when :key_press then @held_keys[@key = event[:key]] = true; @handlers[:key_pressed].each(&:call)
+      when :key_release then @held_keys.delete(@key = event[:key]); @handlers[:key_released].each(&:call)
+      when :blur then @held_keys.clear
       end
     end
 
@@ -183,6 +185,7 @@ module Gesso
       @stroke_join = mode
     end
     def mouse_pressed? = @pressed
+    def key_pressed?(key = nil) = key ? @held_keys.key?(key.is_a?(String) ? key.to_sym : key) : @held_keys.any?
     def pmouse_x = @pmouse_x
     def pmouse_y = @pmouse_y
     def frame_rate(value = nil)
@@ -734,7 +737,7 @@ module Gesso
     end
 
     class Web
-      EVENTS = %i[mouse_press mouse_release mouse_move key_press key_release scroll resize].freeze
+      EVENTS = %i[mouse_press mouse_release mouse_move key_press key_release scroll blur resize].freeze
 
       def self.run(sketch, canvas: "#screen", pixelated: false)
         require "webvas"

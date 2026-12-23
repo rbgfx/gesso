@@ -81,6 +81,21 @@ Gesso.run(width: 320, height: 200) do
 end
 ~~~
 
+`key_pressed?` tells whether a key is held, so a figure can move for as long as the key is down. Keys are symbols such as `:left`, `:space`, `:a`, and `:one`. `mouse_pressed?` does the same for the mouse, and `key` is the last key that was pressed or released:
+
+~~~ruby
+Gesso.run(width: 320, height: 200, runner: :window) do
+  x = 160
+
+  draw do
+    background 16, 24, 39
+    x -= 3 if key_pressed?(:left)
+    x += 3 if key_pressed?(:right)
+    circle x, 100, 20
+  end
+end
+~~~
+
 `bezier` draws a curve between two points. Inside `begin_shape` and `end_shape`, `bezier_vertex` and `curve_vertex` add curved sides:
 
 ~~~ruby
