@@ -109,6 +109,28 @@ begin_shape
 end_shape close: false
 ~~~
 
+`create_graphics` returns a transparent layer with the same drawing methods as the sketch. Its pixels stay until you draw over them, so it suits drawings that are slow to build and trails that must not be cleared. `image` draws a layer or a picture from `load_image`. `tint` multiplies the colors of images, and a second value sets their opacity:
+
+~~~ruby
+Gesso.run(width: 320, height: 200) do
+  badge = create_graphics(80, 80)
+  badge.no_stroke
+  badge.fill "#ffffff"
+  badge.circle 40, 40, 36
+
+  draw do
+    background 16, 24, 39
+    tint "#f07850"
+    image badge, 40, 60
+    tint 255, 128
+    image badge, 200, 60
+    no_tint
+  end
+end
+~~~
+
+A layer starts with default styles, and `background 0, 0` makes it transparent again. Its transform is not reset between frames. Call `reset_matrix` on the layer to reset it.
+
 Call `no_loop` when a sketch draws a still picture. The window stays open, and `redraw` draws one more frame, for example from a `mouse_pressed` handler.
 
 As in Processing, the transform is reset at the start of every frame. Fill, stroke, and mode settings are kept.

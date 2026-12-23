@@ -9,6 +9,10 @@ module Gesso
     def bezier: (Numeric x1, Numeric y1, Numeric control_x1, Numeric control_y1, Numeric control_x2, Numeric control_y2, Numeric x2, Numeric y2) -> untyped
     def bezier_vertex: (Numeric control_x1, Numeric control_y1, Numeric control_x2, Numeric control_y2, Numeric x, Numeric y) -> untyped
     def curve_vertex: (Numeric x, Numeric y) -> untyped
+    def tint: (*untyped channels) -> untyped
+    def no_tint: () -> untyped
+    def image: (untyped source, Numeric x, Numeric y, ?Numeric? width, ?Numeric? height) -> untyped
+    def create_graphics: (Integer width, Integer height) -> Sketch
     def no_loop: () -> untyped
     def redraw: () -> untyped
     def key_pressed?: (?(Symbol | String) key) -> bool

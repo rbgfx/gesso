@@ -41,6 +41,7 @@ module Gesso
       @stroke_cap = :round
       @stroke_join = :round
       @text_align = [:left, :top]
+      @tint = nil
       @matrix = [1.0, 0.0, 0.0, 1.0, 0.0, 0.0]
       @matrices = []
       @draw_block = nil
@@ -352,10 +353,18 @@ module Gesso
     def degrees(radians) = radians * 180 / Math::PI
     def radians(degrees) = degrees * Math::PI / 180
 
+    def tint(*args) = (@tint = paint(*args).to_bytes)
+    def no_tint = (@tint = nil)
+
     def image(source, x, y, width = nil, height = nil)
+      source = source.canvas if source.is_a?(Sketch)
       source = source.scale_nearest(width, height) if width && height
+      source = tinted(source) if @tint && @tint != [255, 255, 255, 255]
       draw_image(source, x, y)
     end
+
+    # Returns a transparent layer with the same drawing methods, which image draws.
+    def create_graphics(width, height) = Sketch.new(width: 1, height: 1, seed: @noise_seed).tap { |layer| layer.size(width, height) }
 
     def load_image(path) = Tessel.read(path)
     def save(path) = @canvas.write(path)
@@ -536,6 +545,12 @@ module Gesso
     end
 
     def translation_only? = @matrix.first(4) == [1.0, 0.0, 0.0, 1.0]
+
+    def tinted(source)
+      red, green, blue, alpha = @tint.map.with_index { |level, index| Array.new(256) { |value| (value * level + 127) / 255 << 24 - index * 8 } }
+      pixels = source.bytes.unpack("N*").map { |pixel| red[pixel >> 24] | green[pixel >> 16 & 255] | blue[pixel >> 8 & 255] | alpha[pixel & 255] }
+      Tessel::Image.from_rgba(source.width, source.height, pixels.pack("N*"))
+    end
 
     def draw_image(source, x, y)
       a, b, c, d, e, f = @matrix

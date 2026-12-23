@@ -348,6 +348,67 @@ RSpec.describe Gesso do
     expect(moved.crop(3, 3, 8, 8).bytes).to eq(plain.crop(0, 0, 8, 8).bytes)
   end
 
+  it "tints images by multiplying their channels" do
+    source = Tessel::Image.from_rgba(3, 1, [255, 200, 100, 255, 255, 255, 255, 128, 9, 9, 9, 0].pack("C*"))
+    original = source.bytes
+    drawn = lambda do |*tint|
+      sketch = Gesso::Sketch.new(width: 3, height: 1)
+      sketch.tint(*tint)
+      sketch.image(source, 0, 0)
+      sketch.canvas.bytes.unpack("C*").each_slice(4).to_a
+    end
+
+    expect(drawn.call(255, 128, 0)).to eq([[255, 100, 0, 255], [255, 128, 0, 128], [0, 0, 0, 0]])
+    expect(drawn.call(255, 51)).to eq([[255, 200, 100, 51], [255, 255, 255, 26], [0, 0, 0, 0]])
+    expect(drawn.call("#0000ff")).to eq([[0, 0, 100, 255], [0, 0, 255, 128], [0, 0, 0, 0]])
+    expect(drawn.call(255).flatten.pack("C*")).to eq(original.byteslice(0, 8) + "\0" * 4)
+    expect(drawn.call(255, 0).flatten).to all(eq(0))
+    expect(source.bytes).to eq(original)
+  end
+
+  it "tints scaled and rotated images until no_tint, but not text" do
+    source = Tessel::Image.new(1, 1, fill: "#ffffff")
+    sketch = Gesso::Sketch.new(width: 40, height: 20)
+    sketch.color_mode(:hsb, 360, 100, 100)
+    sketch.tint(120, 100, 100)
+    sketch.image(source, 0, 0, 4, 4)
+    sketch.push
+    sketch.translate(20, 0)
+    sketch.rotate(Math::PI / 2)
+    sketch.image(source, 0, 0, 4, 4)
+    sketch.pop
+    expect([sketch.canvas[3, 3], sketch.canvas[17, 2]]).to eq([[0, 255, 0, 255]] * 2)
+
+    sketch.text_align(:left, :bottom)
+    sketch.text("#", 0, 20)
+    expect(sketch.canvas.crop(0, 5, 40, 15).bytes.unpack("N*").uniq).to include(0xffffffff)
+
+    sketch.no_tint
+    sketch.image(source, 0, 0)
+    expect(sketch.canvas[0, 0]).to eq([255, 255, 255, 255])
+  end
+
+  it "draws layers from create_graphics that keep their own pixels and styles" do
+    sketch = Gesso::Sketch.new(width: 8, height: 8)
+    sketch.background("#0000ff")
+    layer = sketch.create_graphics(4, 4)
+    layer.no_stroke
+    layer.fill("#ff0000")
+    layer.rect(0, 0, 2, 4)
+    sketch.image(layer, 2, 2)
+
+    expect([layer.width, layer.height]).to eq([4, 4])
+    expect([[1, 2], [2, 2], [4, 2]].map { |x, y| sketch.canvas[x, y] }).to eq([[0, 0, 255, 255], [255, 0, 0, 255], [0, 0, 255, 255]])
+
+    layer.background(0, 0)
+    sketch.tint(255, 128)
+    sketch.image(layer, 4, 4)
+    sketch.no_stroke
+    sketch.rect(6, 6, 2, 2)
+    expect([sketch.canvas[4, 4], sketch.canvas[7, 7]]).to eq([[0, 0, 255, 255], [255, 255, 255, 255]])
+    expect { sketch.create_graphics(0, 4) }.to raise_error(ArgumentError, "size must be positive")
+  end
+
   it "leaves no gap between triangles that share an edge" do
     sketch = Gesso::Sketch.new(width: 11, height: 11)
     sketch.no_stroke
