@@ -75,7 +75,8 @@ module Gesso
       end)
       buffer = "\0".b * (@width * @height * 4)
       shader.render(buffer, @width, @height, time: millis / 1000.0, mouse: [@mouse_x.to_f, (@height - @mouse_y).to_f, 0.0, 0.0])
-      rgba = buffer.bytes.each_slice(4).flat_map { |blue, green, red, alpha| [red, green, blue, alpha] }.pack("C*")
+      # rlsl writes BGRA, which reads as ARGB in little-endian integers.
+      rgba = buffer.unpack("V*").map { |argb| (argb << 8 & 0xffffffff) | argb >> 24 }.pack("N*")
       @canvas = Tessel::Image.from_rgba(@width, @height, rgba)
     end
     def key_pressed(&block) = @handlers[:key_pressed] << block
@@ -155,11 +156,11 @@ module Gesso
     def millis = (@frame_count * 1000.0 / frame_rate).round
 
     def point(x, y)
-      draw_line(x, y, x, y, @stroke) if @stroke_enabled
+      stroke_path([[[x, y], [x, y]]])
     end
 
     def line(x1, y1, x2, y2)
-      draw_line(x1, y1, x2, y2, @stroke) if @stroke_enabled
+      stroke_path([[[x1, y1], [x2, y2]]])
     end
 
     def rect(x, y, width, height)
@@ -227,8 +228,8 @@ module Gesso
       points = @shape
       if close
         polygon(points)
-      elsif @stroke_enabled
-        points.each_cons(2) { |first, second| draw_line(*first, *second, @stroke) }
+      else
+        stroke_path(points.each_cons(2))
       end
       @shape = nil
     end
@@ -256,19 +257,13 @@ module Gesso
     def random(maximum = 1, maximum2 = nil) = maximum2 ? @random.rand(maximum.to_f...maximum2.to_f) : @random.rand(maximum.to_f)
     def noise_seed(seed) = (@noise_seed = Integer(seed))
     def noise(x, y = 0, z = 0)
-      coordinates = [x, y, z].map(&:to_f)
-      base = coordinates.map(&:floor)
-      fraction = coordinates.each_with_index.map { |value, index| smooth(value - base[index]) }
-      layers = [0, 1].product([0, 1], [0, 1]).map do |offsets|
-        noise_value(*base.zip(offsets).map { |value, offset| value + offset })
-      end
-      x0 = interpolate(layers[0], layers[4], fraction[0])
-      x1 = interpolate(layers[1], layers[5], fraction[0])
-      x2 = interpolate(layers[2], layers[6], fraction[0])
-      x3 = interpolate(layers[3], layers[7], fraction[0])
-      y0 = interpolate(x0, x2, fraction[1])
-      y1 = interpolate(x1, x3, fraction[1])
-      interpolate(y0, y1, fraction[2])
+      x, y, z = x.to_f, y.to_f, z.to_f
+      column, row, layer = x.floor, y.floor, z.floor
+      across, down = smooth(x - column), smooth(y - row)
+      near = noise_layer(column, row, layer, across, down)
+      return near if z == layer
+
+      interpolate(near, noise_layer(column, row, layer + 1, across, down), smooth(z - layer))
     end
     def map(value, start1, stop1, start2, stop2) = start2 + (value - start1).to_f / (stop1 - start1) * (stop2 - start2)
     def lerp(start, stop, amount) = start + (stop - start) * amount
@@ -408,6 +403,13 @@ module Gesso
 
     def interpolate(first, second, amount) = first + (second - first) * amount
 
+    def noise_layer(column, row, layer, across, down)
+      top = interpolate(noise_value(column, row, layer), noise_value(column + 1, row, layer), across)
+      return top if down.zero?
+
+      interpolate(top, interpolate(noise_value(column, row + 1, layer), noise_value(column + 1, row + 1, layer), across), down)
+    end
+
     def noise_value(x, y, z)
       value = Math.sin(x * 12.9898 + y * 78.233 + z * 37.719 + @noise_seed * 0.12345) * 43_758.5453
       value - value.floor
@@ -457,19 +459,47 @@ module Gesso
         end.sort
         intersections.each_slice(2) { |left, right| @canvas.hspan(left.ceil, right.floor - 1, y, @fill, blend: @fill.getbyte(3) == 255 ? :copy : :alpha) if @fill_enabled && right }
       end
-      edges.each { |first, second| draw_line(*first, *second, @stroke, transformed: true) if @stroke_enabled }
+      stroke_segments(edges) if @stroke_enabled
     end
 
-    def draw_line(x1, y1, x2, y2, color, transformed: false)
-      first = transformed ? [x1, y1] : transform([x1, y1])
-      last = transformed ? [x2, y2] : transform([x2, y2])
+    def stroke_path(segments)
+      stroke_segments(segments.map { |segment| segment.map { |point| transform(point) } }) if @stroke_enabled
+    end
+
+    # Collects the pixels of a whole path first so that a translucent stroke covers each pixel once.
+    def stroke_segments(segments)
+      rows = Hash.new { |spans, row| spans[row] = [] }
+      segments.each do |first, last|
+        segment_rows(first, last).each { |row, span| rows[row] << span }
+      end
+      opaque = @stroke.getbyte(3) == 255
+      rows.each do |row, spans|
+        spans = merge_spans(spans) unless opaque
+        spans.each { |left, right| @canvas.hspan(left, right, row, @stroke, blend: opaque ? :copy : :alpha) }
+      end
+    end
+
+    def merge_spans(spans)
+      spans.sort.each_with_object([]) do |(left, right), merged|
+        if merged.empty? || left > merged.last[1] + 1
+          merged << [left, right]
+        elsif right > merged.last[1]
+          merged.last[1] = right
+        end
+      end
+    end
+
+    # Leftmost and rightmost covered pixel for each canvas row of one segment.
+    def segment_rows(first, last)
+      radius = @stroke_weight / 2.0
       if @stroke_cap == :square && first != last
-        radius = @stroke_weight / 2.0
         length = Math.hypot(last[0] - first[0], last[1] - first[1])
         unit = [(last[0] - first[0]) / length, (last[1] - first[1]) / length]
         first = [first[0] - unit[0] * radius, first[1] - unit[1] * radius]
         last = [last[0] + unit[0] * radius, last[1] + unit[1] * radius]
       end
+      brush = brush_rows(radius)
+      rows = {}
       x, y = first.map(&:round)
       target_x, target_y = last.map(&:round)
       dx = (target_x - x).abs
@@ -477,27 +507,39 @@ module Gesso
       dy = -(target_y - y).abs
       sy = y < target_y ? 1 : -1
       error = dx + dy
+      start = x
       loop do
-        if @stroke_weight <= 1
-          @canvas[x, y] = color if x.between?(0, @width - 1) && y.between?(0, @height - 1)
-        else
-          radius = @stroke_weight / 2.0
-          ((y - radius).ceil..(y + radius).floor).each do |row|
-            distance = @stroke_join == :square ? radius : Math.sqrt([radius * radius - (row - y) ** 2, 0].max)
-            @canvas.hspan((x - distance).ceil, (x + distance).floor, row, color, blend: color.getbyte(3) == 255 ? :copy : :alpha)
-          end
-        end
-        break if x == target_x && y == target_y
+        finished = x == target_x && y == target_y
         twice = 2 * error
+        if finished || twice <= dx
+          left, right = start < x ? [start, x] : [x, start]
+          brush.each do |offset, reach|
+            row = y + offset
+            next if row.negative? || row >= @height
+
+            span = (rows[row] ||= [left - reach, right + reach])
+            span[0] = left - reach if left - reach < span[0]
+            span[1] = right + reach if right + reach > span[1]
+          end
+          break if finished
+        end
         if twice >= dy then error += dy; x += sx end
-        if twice <= dx then error += dx; y += sy end
+        if twice <= dx then error += dx; y += sy; start = x end
+      end
+      rows
+    end
+
+    def brush_rows(radius)
+      return [[0, 0]] if @stroke_weight <= 1
+
+      (-radius.floor..radius.floor).map do |offset|
+        [offset, (@stroke_join == :square ? radius : Math.sqrt([radius * radius - offset**2, 0].max)).floor]
       end
     end
 
     def ellipse_outline(cx, cy, rx, ry)
       points = 32.times.map { |index| angle = index * 2 * Math::PI / 32; [cx + Math.cos(angle) * rx, cy + Math.sin(angle) * ry] }
-      points.each_cons(2) { |first, second| draw_line(*first, *second, @stroke) }
-      draw_line(*points[-1], *points[0], @stroke)
+      stroke_segments(points.each_cons(2).to_a << [points[-1], points[0]])
     end
   end
 

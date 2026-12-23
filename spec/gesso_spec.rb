@@ -225,6 +225,19 @@ RSpec.describe Gesso do
     expect(sketch.canvas[5, 5]).to eq([0, 0, 0, 255])
   end
 
+  it "blends a translucent stroke once per pixel" do
+    [1, 5].each do |weight|
+      sketch = Gesso::Sketch.new(width: 20, height: 20)
+      sketch.background(255)
+      sketch.no_fill
+      sketch.stroke(255, 0, 0, 128)
+      sketch.stroke_weight(weight)
+      sketch.rect(5, 5, 9, 9)
+
+      expect(sketch.canvas.bytes.unpack("N*").uniq).to contain_exactly(0xffffffff, 0xff7f7fff)
+    end
+  end
+
   it "scales and aligns text" do
     sketch = Gesso::Sketch.new(width: 40, height: 24)
     sketch.fill(255)
