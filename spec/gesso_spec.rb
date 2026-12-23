@@ -470,6 +470,21 @@ RSpec.describe Gesso do
     expect { draw.call { sketch.bezier_vertex(1, 2, 3, 4, 5, 6) } }.to raise_error(RuntimeError, /vertex before/)
   end
 
+  it "draws again after no_loop only when asked" do
+    sketch = Gesso::Sketch.new(width: 2, height: 2)
+    drawn = 0
+    sketch.setup { sketch.no_loop }
+    sketch.draw { drawn += 1; sketch.background(drawn * 100) }
+    sketch.mouse_pressed { sketch.redraw }
+    first = sketch.frame.bytes
+
+    expect(sketch.frame.bytes).to eq(first)
+    expect([drawn, sketch.frame_count]).to eq([1, 1])
+    sketch.handle(type: :mouse_press, x: 1, y: 1)
+    2.times { sketch.frame }
+    expect([drawn, sketch.get(0, 0)[0]]).to eq([2, 200])
+  end
+
   describe "command line" do
     def gesso(*arguments, sketch: nil)
       root = File.expand_path("..", __dir__)

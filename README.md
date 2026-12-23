@@ -93,6 +93,8 @@ begin_shape
 end_shape close: false
 ~~~
 
+Call `no_loop` when a sketch draws a still picture. The window stays open, and `redraw` draws one more frame, for example from a `mouse_pressed` handler.
+
 As in Processing, the transform is reset at the start of every frame. Fill, stroke, and mode settings are kept.
 
 Install the optional [Flipbook](https://github.com/rbgfx/flipbook) gem to record the next frames as an animated GIF:

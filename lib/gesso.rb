@@ -45,6 +45,8 @@ module Gesso
       @draw_block = nil
       @setup_block = nil
       @setup_ran = false
+      @looping = true
+      @redraw = false
       @handlers = Hash.new { |hash, key| hash[key] = [] }
       @ui_events = []
       @shader_cache = {}
@@ -94,8 +96,17 @@ module Gesso
     def mouse_dragged(&block) = @handlers[:mouse_dragged] << block
     def mouse_wheel(&block) = @handlers[:mouse_wheel] << block
 
+    # Draws only one frame, and then only after a call to redraw or while a gui control is used.
+    def no_loop = (@looping = false)
+    def redraw = (@redraw = true)
+
     def frame
       prepare!
+      if !@looping && @frame_count.positive? && !@redraw && @ui_events.empty?
+        record_gif_frame
+        return @canvas
+      end
+      @redraw = false
       reset_matrix
       @matrices.clear
       @pmouse_x, @pmouse_y = @frame_mouse

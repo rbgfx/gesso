@@ -2,6 +2,7 @@
 
 ## [Unreleased]
 
+- Add `no_loop` and `redraw` for sketches that draw a still picture.
 - Accept keyword arguments in top-level sketches, as in `end_shape close: false` and `save_gif "a.gif", frames: 30`.
 - Finish `save_gif` recordings in `gesso render`, add `gesso --help`, and explain wrong arguments in one line.
 - Add `bezier`, `bezier_vertex`, and `curve_vertex`.
