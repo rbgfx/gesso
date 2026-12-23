@@ -511,14 +511,47 @@ module Gesso
       min_y = [[points.map(&:last).min.floor, 0].max, @height - 1].min
       max_y = [[points.map(&:last).max.ceil, 0].max, @height - 1].min
       edges = points.each_cons(2).to_a + [[points[-1], points[0]]]
+      spans = []
       (min_y..max_y).each do |y|
+        next unless @fill_enabled
+
         intersections = edges.filter_map do |first, second|
           next if first[1] == second[1] || y + 0.5 < [first[1], second[1]].min || y + 0.5 >= [first[1], second[1]].max
           first[0] + (y + 0.5 - first[1]) * (second[0] - first[0]) / (second[1] - first[1])
         end.sort
-        intersections.each_slice(2) { |left, right| @canvas.hspan((left - 0.5).ceil, (right - 0.5).ceil - 1, y, @fill, blend: @fill.blend) if @fill_enabled && right }
+        intersections.each_slice(2) { |left, right| spans << [(left - 0.5).ceil, (right - 0.5).ceil - 1, y] if right }
       end
+      fill_spans(spans)
       stroke_segments(close ? edges : edges[0...-1]) if @stroke_enabled
+    end
+
+    def fill_spans(spans)
+      return if spans.empty?
+
+      blend = @fill.blend
+      left, right, top = spans.first
+      bottom = spans.last[2]
+      rectangle = blend == :alpha && spans.length == bottom - top + 1 && spans.all? { |first, last, _| first == left && last == right }
+      return if rectangle && blend_rectangle(left, top, right, bottom)
+
+      spans.each { |first, last, row| @canvas.hspan(first, last, row, @fill, blend: blend) }
+    end
+
+    # Fading the whole canvas with a translucent rectangle meets few distinct colors, so blend each of them once.
+    def blend_rectangle(left, top, right, bottom)
+      left, right = [left, 0].max, [right, @width - 1].min
+      return true if left > right
+
+      width, height = right - left + 1, bottom - top + 1
+      pixels = @canvas.crop(left, top, width, height).bytes.unpack("N*")
+      colors = pixels.uniq
+      return if colors.length * 4 > pixels.length
+
+      blended = Tessel::Image.from_rgba(colors.length, 1, colors.pack("N*"))
+      blended.hspan(0, colors.length - 1, 0, @fill, blend: :alpha)
+      results = colors.zip(blended.bytes.unpack("N*")).to_h
+      bytes = pixels.map { |pixel| results[pixel] }.pack("N*")
+      @canvas.blit(Tessel::Image.from_rgba(width, height, bytes), left, top, blend: :copy)
     end
 
     def stroke_path(segments)
