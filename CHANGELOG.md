@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+- Add `color` and `lerp_color` to build colors that `fill`, `stroke`, `background`, and `set` accept in any color mode.
+- Add the `:open`, `:chord`, and `:pie` arc modes, and draw arcs whose angles are integers.
+- Add the `mouse_wheel` handler.
 - Draw thick strokes, `noise`, and `shader_background` several times faster.
 - Reset the transform at the start of every frame, as Processing does.
 - Apply the current transform to `image` and `text`.

@@ -355,6 +355,53 @@ RSpec.describe Gesso do
     expect([sketch.mouse_x, sketch.mouse_y]).to eq([3.0, 1.0])
   end
 
+  it "builds colors that keep their value in every color mode" do
+    sketch = Gesso::Sketch.new(width: 2, height: 1)
+    sketch.color_mode(:hsb, 360, 100, 100, 1)
+    green = sketch.color(120, 100, 100)
+    expect(green).to eq("#00ff00ff")
+
+    sketch.background(green, 0.5)
+    expect(sketch.canvas[0, 0]).to eq([0, 255, 0, 128])
+    sketch.set(1, 0, green)
+    expect(sketch.canvas[1, 0]).to eq([0, 255, 0, 255])
+  end
+
+  it "interpolates between colors" do
+    sketch = Gesso::Sketch.new
+    expect(sketch.lerp_color("#000000", "#ff640000", 0.5)).to eq("#80320080")
+    expect(sketch.lerp_color("#000000", "#ffffff", 2)).to eq("#ffffffff")
+  end
+
+  it "draws open, chord, and pie arcs with integer angles" do
+    red = [255, 0, 0, 255]
+    blue = [0, 0, 255, 255]
+    clear = [0, 0, 0, 0]
+    pixels = %i[open chord pie].to_h do |mode|
+      sketch = Gesso::Sketch.new(width: 41, height: 41)
+      sketch.fill(*red)
+      sketch.stroke(*blue)
+      sketch.arc(0, 0, 80, 80, 0, Math::PI / 2, mode)
+      [mode, [[10, 10], [20, 20], [25, 25], [10, 0]].map { |point| sketch.canvas[*point] }]
+    end
+    expect(pixels).to eq(open: [clear, red, red, clear], chord: [clear, blue, red, clear], pie: [red, red, red, blue])
+
+    sketch = Gesso::Sketch.new(width: 41, height: 41)
+    sketch.fill(*red)
+    sketch.arc(0, 0, 80, 80, 0, 1, :pie)
+    expect(sketch.canvas[20, 10]).to eq(red)
+    expect { sketch.arc(0, 0, 1, 1, 0, 1, :slice) }.to raise_error(ArgumentError, /arc mode/)
+  end
+
+  it "passes wheel movement to mouse_wheel handlers" do
+    sketch = Gesso::Sketch.new
+    total = 0
+    sketch.mouse_wheel { |amount| total += amount }
+    sketch.handle(type: :scroll, dx: 0.0, dy: -1.5)
+
+    expect(total).to eq(-1.5)
+  end
+
   it "scales and aligns text" do
     sketch = Gesso::Sketch.new(width: 40, height: 24)
     sketch.fill(255)

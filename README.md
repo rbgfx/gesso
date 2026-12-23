@@ -66,6 +66,23 @@ end
 sketch.canvas.write("shot.png")
 ~~~
 
+`color` converts channels in the current color mode to a value that `fill`, `stroke`, `background`, and `set` accept in any mode, and `lerp_color` mixes two of them. `arc` takes `:open`, `:chord` (default), or `:pie` as its last argument:
+
+~~~ruby
+Gesso.run(width: 320, height: 200) do
+  zoom = 1.0
+  mouse_wheel { |amount| zoom = constrain(zoom + amount * 0.1, 0.5, 2.0) }
+
+  draw do
+    background 16, 24, 39
+    fill lerp_color("#f07850", "#50a0f0", frame_count % 60 / 60.0)
+    arc width / 2, height / 2, 120 * zoom, 120 * zoom, 0, radians(270), :pie
+  end
+end
+~~~
+
+As in Processing, the transform is reset at the start of every frame. Fill, stroke, and mode settings are kept.
+
 Install the optional [Flipbook](https://github.com/rbgfx/flipbook) gem to record the next frames as an animated GIF:
 
 ~~~ruby

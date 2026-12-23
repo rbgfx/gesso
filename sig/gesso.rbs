@@ -1,6 +1,10 @@
 module Gesso
   VERSION: String
   class Sketch
+    def color: (*untyped channels) -> String
+    def lerp_color: (untyped start, untyped stop, Numeric amount) -> String
+    def arc: (Numeric x, Numeric y, Numeric width, Numeric height, Numeric start_angle, Numeric stop_angle, ?Symbol mode) -> untyped
+    def mouse_wheel: () { (Float amount) -> untyped } -> untyped
     def save_gif: (String path, ?frames: Integer, ?fps: Numeric, ?loop: bool | Integer) -> String
     def gif_frames_remaining: () -> Integer?
     def close: (?discard: bool) -> untyped

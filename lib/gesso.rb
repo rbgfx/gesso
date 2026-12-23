@@ -92,6 +92,7 @@ module Gesso
     def mouse_released(&block) = @handlers[:mouse_released] << block
     def mouse_moved(&block) = @handlers[:mouse_moved] << block
     def mouse_dragged(&block) = @handlers[:mouse_dragged] << block
+    def mouse_wheel(&block) = @handlers[:mouse_wheel] << block
 
     def frame
       prepare!
@@ -125,6 +126,7 @@ module Gesso
         @handlers[:mouse_dragged].each(&:call) if @pressed
       when :mouse_press then @pressed = true; @handlers[:mouse_pressed].each(&:call)
       when :mouse_release then @pressed = false; @handlers[:mouse_released].each(&:call)
+      when :scroll then @handlers[:mouse_wheel].each { |handler| handler.call(event[:dy].to_f) }
       when :key_press then @key = event[:key]; @handlers[:key_pressed].each(&:call)
       when :key_release then @key = event[:key]; @handlers[:key_released].each(&:call)
       end
@@ -141,6 +143,14 @@ module Gesso
       raise ArgumentError, "color ranges must be finite and positive" unless ranges.all? { |range| range.finite? && range.positive? }
       @color_mode = mode
       @color_ranges = ranges
+    end
+
+    def color(*args) = format("#%02x%02x%02x%02x", *paint(*args).to_bytes)
+
+    def lerp_color(start, stop, amount)
+      amount = constrain(amount, 0.0, 1.0)
+      channels = paint(start).to_bytes.zip(paint(stop).to_bytes).map { |from, to| lerp(from, to, amount).round }
+      format("#%02x%02x%02x%02x", *channels)
     end
 
     def fill(*args) = (@fill_enabled = true; @fill = paint(*args))
@@ -249,13 +259,15 @@ module Gesso
       @shape = nil
     end
 
-    def arc(x, y, width, height, start_angle, stop_angle)
+    def arc(x, y, width, height, start_angle, stop_angle, mode = :chord)
+      mode = mode.to_sym
+      raise ArgumentError, "arc mode must be :open, :chord, or :pie" unless %i[open chord pie].include?(mode)
       count = [(stop_angle - start_angle).abs * [width, height].max / 4, 8].max.to_i
       points = (0..count).map do |index|
-        angle = start_angle + (stop_angle - start_angle) * index / count
+        angle = start_angle + (stop_angle - start_angle) * index.to_f / count
         [x + Math.cos(angle) * width / 2, y + Math.sin(angle) * height / 2]
       end
-      polygon(points)
+      polygon(mode == :pie ? [[x, y], *points] : points, close: mode != :open)
     end
 
     def push = @matrices << @matrix.dup
@@ -493,7 +505,7 @@ module Gesso
       @canvas.blit(Tessel::Image.from_rgba(columns.size, rows.size, pixels), columns.begin, rows.begin, blend: :alpha)
     end
 
-    def polygon(points)
+    def polygon(points, close: true)
       return if points.length < 3
       points = points.map { |point| transform(point) }
       min_y = [[points.map(&:last).min.floor, 0].max, @height - 1].min
@@ -506,7 +518,7 @@ module Gesso
         end.sort
         intersections.each_slice(2) { |left, right| @canvas.hspan((left - 0.5).ceil, (right - 0.5).ceil - 1, y, @fill, blend: @fill.blend) if @fill_enabled && right }
       end
-      stroke_segments(edges) if @stroke_enabled
+      stroke_segments(close ? edges : edges[0...-1]) if @stroke_enabled
     end
 
     def stroke_path(segments)
