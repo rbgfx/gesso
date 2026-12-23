@@ -2,6 +2,7 @@
 
 require "tmpdir"
 require "flipbook"
+require "rbgl"
 
 RSpec.describe Gesso do
   it "has a version number" do
@@ -262,6 +263,96 @@ RSpec.describe Gesso do
   it "returns the lower bound for an empty random range" do
     sketch = Gesso::Sketch.new
     expect([sketch.random(0), sketch.random(5, 5), sketch.random(5, 2)]).to eq([0.0, 5.0, 5.0])
+  end
+
+  it "starts every frame with a fresh transform" do
+    sketch = Gesso::Sketch.new(width: 12, height: 4)
+    sketch.draw do
+      sketch.background(0)
+      sketch.push
+      sketch.translate(4, 0)
+      sketch.no_stroke
+      sketch.fill(255)
+      sketch.rect(0, 0, 2, 2)
+    end
+    3.times { sketch.frame }
+
+    expect(sketch.canvas[4, 0]).to eq([255, 255, 255, 255])
+    expect { sketch.pop; sketch.pop }.to raise_error(RuntimeError)
+  end
+
+  it "reports the previous frame's mouse position while drawing" do
+    sketch = Gesso::Sketch.new(width: 4, height: 4)
+    positions = []
+    sketch.draw { positions << [sketch.pmouse_x, sketch.mouse_x] }
+    sketch.handle(type: :mouse_press, x: 1, y: 1)
+    sketch.frame
+    [2, 3].each { |x| sketch.handle(type: :mouse_move, x: x, y: 1) }
+    2.times { sketch.frame }
+
+    expect(positions).to eq([[0, 1], [1, 3], [3, 3]])
+  end
+
+  it "applies transforms to images and text" do
+    source = Tessel::Image.from_rgba(2, 1, [255, 0, 0, 255, 0, 0, 255, 255].pack("C*"))
+    sketch = Gesso::Sketch.new(width: 8, height: 8)
+    sketch.translate(4, 2)
+    sketch.image(source, 0, 0)
+    expect([sketch.canvas[4, 2], sketch.canvas[5, 2]]).to eq([[255, 0, 0, 255], [0, 0, 255, 255]])
+
+    sketch.background(0)
+    sketch.rotate(Math::PI / 2)
+    sketch.scale(2)
+    sketch.image(source, 0, 0)
+    expect([[2, 2], [3, 3], [2, 4], [3, 5]].map { |point| sketch.canvas[*point] }).to eq([[255, 0, 0, 255]] * 2 + [[0, 0, 255, 255]] * 2)
+
+    plain, moved = [0, 3].map do |offset|
+      text = Gesso::Sketch.new(width: 12, height: 12)
+      text.translate(offset, offset)
+      text.text("L", 0, 0)
+      text.canvas
+    end
+    expect(moved.crop(3, 3, 8, 8).bytes).to eq(plain.crop(0, 0, 8, 8).bytes)
+  end
+
+  it "leaves no gap between triangles that share an edge" do
+    sketch = Gesso::Sketch.new(width: 11, height: 11)
+    sketch.no_stroke
+    sketch.fill(255, 0, 0)
+    sketch.triangle(0, 0, 11, 11, 0, 11)
+    sketch.triangle(0, 0, 11, 0, 11, 11)
+
+    expect(sketch.canvas.bytes.unpack("N*").uniq).to eq([0xff0000ff])
+  end
+
+  it "keeps a large ellipse fill inside its outline" do
+    sketch = Gesso::Sketch.new(width: 820, height: 820)
+    sketch.background(0)
+    sketch.fill(255, 0, 0)
+    sketch.stroke(0, 0, 255)
+    sketch.stroke_weight(3)
+    sketch.circle(410, 410, 400)
+    angle = Math::PI / 32
+    edge = (396..404).map { |radius| sketch.canvas[(410 + radius * Math.cos(angle)).floor, (410 + radius * Math.sin(angle)).floor] }
+
+    expect(edge.chunk_while { |a, b| a == b }.map(&:first)).to eq([[255, 0, 0, 255], [0, 0, 255, 255], [0, 0, 0, 255]])
+  end
+
+  it "scales frames and mouse positions when the window is resized" do
+    backend = Class.new(RBGL::GUI::Backend) do
+      attr_reader :presented
+
+      def poll_events = [RBGL::GUI::Event.new(:resize, width: 8, height: 4), RBGL::GUI::Event.new(:mouse_move, x: 6, y: 2)]
+      def set_pixels(bytes, width, height) = @presented = [validate_rgba_buffer(bytes, width, height).bytesize, width, height]
+      def should_close? = !@presented.nil?
+      def close = nil
+    end.new(4, 2)
+    sketch = Gesso::Sketch.new(width: 4, height: 2)
+    allow(RBGL::GUI::Window).to receive(:new).and_wrap_original { |original, **options| original.call(**options, backend: backend) }
+    Gesso::Runner::Window.run(sketch)
+
+    expect(backend.presented).to eq([128, 8, 4])
+    expect([sketch.mouse_x, sketch.mouse_y]).to eq([3.0, 1.0])
   end
 
   it "scales and aligns text" do

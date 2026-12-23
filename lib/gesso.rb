@@ -26,6 +26,7 @@ module Gesso
       @frame_count = 0
       @mouse_x = @mouse_y = 0
       @pmouse_x = @pmouse_y = 0
+      @frame_mouse = [0, 0]
       @pressed = false
       @fill = Paint.new([255, 255, 255, 255])
       @stroke = Paint.new([0, 0, 0, 255])
@@ -94,6 +95,10 @@ module Gesso
 
     def frame
       prepare!
+      reset_matrix
+      @matrices.clear
+      @pmouse_x, @pmouse_y = @frame_mouse
+      @frame_mouse = [@mouse_x, @mouse_y]
       @draw_block&.call
       if @gui_block
         require "twiddle"
@@ -110,9 +115,12 @@ module Gesso
 
     def handle(event)
       @ui_events << event if @gui_block
-      case event[:type]&.to_sym
-      when :mouse_move
+      type = event[:type]&.to_sym
+      if %i[mouse_move mouse_press mouse_release].include?(type) && event[:x] && event[:y]
         @pmouse_x, @pmouse_y, @mouse_x, @mouse_y = @mouse_x, @mouse_y, event[:x], event[:y]
+      end
+      case type
+      when :mouse_move
         @handlers[:mouse_moved].each(&:call)
         @handlers[:mouse_dragged].each(&:call) if @pressed
       when :mouse_press then @pressed = true; @handlers[:mouse_pressed].each(&:call)
@@ -193,7 +201,8 @@ module Gesso
       ry = height / 2.0
       return if rx <= 0 || ry <= 0
       unless @matrix == [1.0, 0.0, 0.0, 1.0, 0.0, 0.0]
-        count = [((2 * Math::PI * [rx, ry].max) / 2).ceil, 16].max
+        a, b, c, d = @matrix
+        count = [(Math::PI * [rx, ry].max * [Math.hypot(a, b), Math.hypot(c, d), 1.0].max).ceil, 16].max
         return polygon(count.times.map { |index| angle = index * 2 * Math::PI / count; [cx + Math.cos(angle) * rx, cy + Math.sin(angle) * ry] })
       end
       ([(y).floor, 0].max..[(y + height).ceil, @height - 1].min).each do |row|
@@ -283,7 +292,7 @@ module Gesso
 
     def image(source, x, y, width = nil, height = nil)
       source = source.scale_nearest(width, height) if width && height
-      @canvas.blit(source, x, y, blend: :alpha)
+      draw_image(source, x, y)
     end
 
     def load_image(path) = Tessel.read(path)
@@ -335,8 +344,8 @@ module Gesso
       font = @font || Glyphic.default
       value = value.to_s
       scale = @font_size ? @font_size.to_f / font.line_height : 1.0
-      if scale == 1.0 && @text_align == [:left, :top]
-        font.draw(@canvas, x, y, value, color: color)
+      if scale == 1.0 && @text_align == [:left, :top] && translation_only?
+        font.draw(@canvas, x + @matrix[4], y + @matrix[5], value, color: color)
         return
       end
       image = font.render(value, color: color)
@@ -348,7 +357,7 @@ module Gesso
       when :baseline then y - (@font || Glyphic.default).ascent * scale
       else y
       end
-      @canvas.blit(image, draw_x.round, draw_y.round, blend: :alpha)
+      draw_image(image, draw_x.round, draw_y.round)
     end
     def text_font(path, size: nil)
       require "glyphic"
@@ -453,6 +462,37 @@ module Gesso
       [a * point[0] + c * point[1] + e, b * point[0] + d * point[1] + f]
     end
 
+    def translation_only? = @matrix.first(4) == [1.0, 0.0, 0.0, 1.0]
+
+    def draw_image(source, x, y)
+      a, b, c, d, e, f = @matrix
+      return @canvas.blit(source, x + e, y + f, blend: :alpha) if translation_only?
+
+      determinant = a * d - b * c
+      return if determinant.zero?
+
+      corners = [[0, 0], [source.width, 0], [0, source.height], [source.width, source.height]].map { |dx, dy| transform([x + dx, y + dy]) }
+      left, right = corners.map(&:first).minmax
+      top, bottom = corners.map(&:last).minmax
+      columns = [left.floor, 0].max...[right.ceil, @width].min
+      rows = [top.floor, 0].max...[bottom.ceil, @height].min
+      return if columns.none? || rows.none?
+
+      bytes = source.bytes
+      pixels = String.new(capacity: columns.size * rows.size * 4, encoding: Encoding::BINARY)
+      rows.each do |row|
+        dy = row + 0.5 - f
+        columns.each do |column|
+          dx = column + 0.5 - e
+          source_x = ((d * dx - c * dy) / determinant - x).floor
+          source_y = ((a * dy - b * dx) / determinant - y).floor
+          inside = source_x >= 0 && source_x < source.width && source_y >= 0 && source_y < source.height
+          pixels << (inside ? bytes.byteslice((source_y * source.width + source_x) * 4, 4) : "\0\0\0\0")
+        end
+      end
+      @canvas.blit(Tessel::Image.from_rgba(columns.size, rows.size, pixels), columns.begin, rows.begin, blend: :alpha)
+    end
+
     def polygon(points)
       return if points.length < 3
       points = points.map { |point| transform(point) }
@@ -464,7 +504,7 @@ module Gesso
           next if first[1] == second[1] || y + 0.5 < [first[1], second[1]].min || y + 0.5 >= [first[1], second[1]].max
           first[0] + (y + 0.5 - first[1]) * (second[0] - first[0]) / (second[1] - first[1])
         end.sort
-        intersections.each_slice(2) { |left, right| @canvas.hspan(left.ceil, right.floor - 1, y, @fill, blend: @fill.blend) if @fill_enabled && right }
+        intersections.each_slice(2) { |left, right| @canvas.hspan((left - 0.5).ceil, (right - 0.5).ceil - 1, y, @fill, blend: @fill.blend) if @fill_enabled && right }
       end
       stroke_segments(edges) if @stroke_enabled
     end
@@ -545,7 +585,9 @@ module Gesso
     end
 
     def ellipse_outline(cx, cy, rx, ry)
-      points = 32.times.map { |index| angle = index * 2 * Math::PI / 32; [cx + Math.cos(angle) * rx, cy + Math.sin(angle) * ry] }
+      # Keeps the outline within a quarter pixel of the ellipse.
+      count = [(Math::PI * Math.sqrt(2 * [rx, ry].max)).ceil, 32].max
+      points = count.times.map { |index| angle = index * 2 * Math::PI / count; [cx + Math.cos(angle) * rx, cy + Math.sin(angle) * ry] }
       stroke_segments(points.each_cons(2).to_a << [points[-1], points[0]])
     end
   end
@@ -571,8 +613,10 @@ module Gesso
         window = RBGL::GUI::Window.new(width: sketch.width, height: sketch.height, title: "gesso", backend: backend, **options)
         until window.should_close?
           started = Process.clock_gettime(Process::CLOCK_MONOTONIC)
-          Array(window.poll_events_raw).each { |event| sketch.handle(event) }
-          window.set_pixels(sketch.frame.bytes)
+          Array(window.poll_events_raw).each { |event| sketch.handle(sketch_event(event, sketch, window)) }
+          frame = sketch.frame
+          frame = frame.scale_nearest(window.width, window.height) unless same_size?(sketch, window)
+          window.set_pixels(frame.bytes)
           delay = 1.0 / sketch.frame_rate - (Process.clock_gettime(Process::CLOCK_MONOTONIC) - started)
           sleep(delay) if delay.positive? && backend.to_sym != :file
         end
@@ -581,6 +625,15 @@ module Gesso
         window&.close
         sketch.close(discard: !completed)
       end
+
+      def self.sketch_event(event, sketch, window)
+        return event if same_size?(sketch, window) || !(event[:x] && event[:y])
+
+        event.merge(x: event[:x] * sketch.width.to_f / window.width, y: event[:y] * sketch.height.to_f / window.height)
+      end
+
+      def self.same_size?(sketch, window) = sketch.width == window.width && sketch.height == window.height
+      private_class_method :sketch_event, :same_size?
     end
 
     class Web

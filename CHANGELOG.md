@@ -3,6 +3,12 @@
 ## [Unreleased]
 
 - Draw thick strokes, `noise`, and `shader_background` several times faster.
+- Reset the transform at the start of every frame, as Processing does.
+- Apply the current transform to `image` and `text`.
+- Report the mouse position of the previous frame from `pmouse_x` and `pmouse_y` while drawing, and update the position on presses and releases.
+- Fill polygons without gaps along shared edges and slanted sides.
+- Keep the outline of large ellipses on the edge of the fill.
+- Keep running after the window is resized by scaling the frame to the window.
 - Accept colors whose red channel is 35, which previously raised an error.
 - Stop `fill`, `stroke`, and `background` from removing the alpha value from a color array passed by the caller.
 - Accept an alpha value after a hexadecimal color, as in `fill "#ff0000", 128`.
