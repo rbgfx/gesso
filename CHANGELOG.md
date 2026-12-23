@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- Add `full_screen`, `cursor`, and `no_cursor`.
+- Stop clicks, drags, wheel steps, and typing on a `gui` panel from also reaching the sketch.
 - Add `create_graphics` to draw on an offscreen layer that `image` accepts.
 - Add `tint` and `no_tint` to color and fade images.
 - Add `no_loop` and `redraw` for sketches that draw a still picture.
@@ -20,7 +22,7 @@
 - Report the mouse position of the previous frame from `pmouse_x` and `pmouse_y` while drawing, and update the position on presses and releases.
 - Fill polygons without gaps along shared edges and slanted sides.
 - Keep the outline of large ellipses on the edge of the fill.
-- Keep running after the window is resized by scaling the frame to the window.
+- Keep running after the window is resized by scaling the frame to fit the window.
 - Accept colors whose red channel is 35, which previously raised an error.
 - Stop `fill`, `stroke`, and `background` from removing the alpha value from a color array passed by the caller.
 - Accept an alpha value after a hexadecimal color, as in `fill "#ff0000", 128`.

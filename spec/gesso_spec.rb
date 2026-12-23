@@ -151,6 +151,31 @@ RSpec.describe Gesso do
     expect(clicked).to eq([false, false, true])
   end
 
+  it "keeps clicks, drags, and typing on a gui panel away from the sketch" do
+    sketch = Gesso::Sketch.new(width: 320, height: 240)
+    log = []
+    %i[mouse_pressed mouse_released mouse_dragged key_pressed].each { |name| sketch.public_send(name) { log << name } }
+    sketch.gui { |ui| ui.window("Controls", width: 120, height: 90) { ui.button("Go"); ui.input_text("name", "") } }
+    send = lambda do |*event|
+      sketch.handle(%i[type x y button].zip(event).to_h.compact)
+      sketch.frame
+      log.slice!(0..)
+    end
+
+    expect([send[:mouse_move, 30, 50], send[:mouse_press, 30, 50, 1], send[:mouse_move, 300, 200], send[:mouse_release, 300, 200, 1]].flatten).to be_empty
+    expect(send[:mouse_press, 300, 200, 1]).to eq([:mouse_pressed])
+    expect(sketch.mouse_pressed?).to be(true)
+    expect([send[:mouse_move, 30, 50], send[:mouse_release, 30, 50, 1]]).to eq([[:mouse_dragged], [:mouse_released]])
+
+    expect(sketch.handle(type: :key_press, key: :a) && log.slice!(0..)).to eq([:key_pressed])
+    sketch.handle(type: :key_release, key: :a)
+    send[:mouse_move, 30, 74]
+    send[:mouse_press, 30, 74, 1]
+    sketch.handle(type: :key_press, key: :a)
+    expect(log).to be_empty
+    expect(sketch.key_pressed?).to be(false)
+  end
+
   it "finishes fractional ellipse strokes after rounding their endpoints" do
     sketch = Gesso::Sketch.new(width: 32, height: 32)
     sketch.circle(16.3, 15.7, 8.2)
@@ -447,6 +472,48 @@ RSpec.describe Gesso do
 
     expect(backend.presented).to eq([128, 8, 4])
     expect([sketch.mouse_x, sketch.mouse_y]).to eq([3.0, 1.0])
+  end
+
+  it "shows the sketch in the middle of a window with other proportions" do
+    backend = Class.new(RBGL::GUI::Backend) do
+      attr_reader :presented
+
+      def poll_events = [RBGL::GUI::Event.new(:resize, width: 6, height: 2), RBGL::GUI::Event.new(:mouse_move, x: 4, y: 1)]
+      def set_pixels(bytes, _width, _height) = @presented = bytes
+      def should_close? = !@presented.nil?
+      def close = nil
+    end.new(1, 1)
+    sketch = Gesso::Sketch.new(width: 1, height: 1)
+    sketch.background("#ff0000")
+    allow(RBGL::GUI::Window).to receive(:new).and_wrap_original { |original, **options| original.call(**options, backend: backend) }
+    Gesso::Runner::Window.run(sketch)
+
+    black, red = [0, 0, 0, 255], [255, 0, 0, 255]
+    expect(backend.presented.bytes.each_slice(4).to_a).to eq([black, black, red, red, black, black] * 2)
+    expect([sketch.mouse_x, sketch.mouse_y]).to eq([1.0, 0.5])
+  end
+
+  it "applies window settings before the next frame of a window" do
+    log = []
+    window = Object.new
+    window.define_singleton_method(:fullscreen=) { |value| log << [:fullscreen, value] }
+    window.define_singleton_method(:cursor_visible=) { |value| log << [:cursor_visible, value] }
+    sketch = Gesso.run(width: 2, height: 2) do
+      full_screen
+      no_cursor
+    end
+    2.times { sketch.apply_window_settings(window) }
+    sketch.full_screen(false)
+    sketch.cursor
+    sketch.apply_window_settings(window)
+
+    expect(log).to eq([[:fullscreen, true], [:cursor_visible, false], [:fullscreen, false], [:cursor_visible, true]])
+  end
+
+  it "names the rbgl version that window settings need" do
+    sketch = Gesso::Sketch.new(width: 2, height: 2)
+    sketch.full_screen
+    expect { sketch.apply_window_settings(Object.new) }.to raise_error(Gesso::Error, /rbgl version newer than 1\.0\.2/)
   end
 
   it "builds colors that keep their value in every color mode" do

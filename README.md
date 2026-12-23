@@ -131,6 +131,38 @@ end
 
 A layer starts with default styles, and `background 0, 0` makes it transparent again. Its transform is not reset between frames. Call `reset_matrix` on the layer to reset it.
 
+`full_screen` covers the screen with the window, and `full_screen false` restores it. The sketch keeps its size and proportions: it is scaled to fit and centered on black. `no_cursor` hides the mouse cursor over the window, and `cursor` shows it again. `gesso render` and the browser ignore these settings. They need an rbgl version newer than 1.0.2, and on macOS a metaco version newer than 0.3.0:
+
+~~~ruby
+Gesso.run(width: 320, height: 200, runner: :window) do
+  full = true
+  full_screen
+  no_cursor
+  key_pressed { full_screen(full = !full) if key == :f }
+
+  draw do
+    background 16, 24, 39
+    circle mouse_x, mouse_y, 12
+  end
+end
+~~~
+
+`gui` draws a panel with the optional [Twiddle](https://github.com/rbgfx/twiddle) gem. Clicks, drags, and wheel steps on the panel do not reach the mouse handlers and `mouse_pressed?` of the sketch, and neither do keys while a text field of the panel has the focus:
+
+~~~ruby
+Gesso.run(width: 480, height: 320, runner: :window) do
+  radius = 20
+  dots = []
+  mouse_pressed { dots << [mouse_x, mouse_y] }
+  gui { |ui| ui.window("Brush") { radius = ui.slider("radius", radius, 5..60) } }
+
+  draw do
+    background 16, 24, 39
+    dots.each { |x, y| circle x, y, radius }
+  end
+end
+~~~
+
 Call `no_loop` when a sketch draws a still picture. The window stays open, and `redraw` draws one more frame, for example from a `mouse_pressed` handler.
 
 As in Processing, the transform is reset at the start of every frame. Fill, stroke, and mode settings are kept.

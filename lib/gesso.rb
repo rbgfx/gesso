@@ -51,6 +51,7 @@ module Gesso
       @redraw = false
       @handlers = Hash.new { |hash, key| hash[key] = [] }
       @ui_events = []
+      @window_settings = {}
       @shader_cache = {}
     end
 
@@ -102,6 +103,20 @@ module Gesso
     def no_loop = (@looping = false)
     def redraw = (@redraw = true)
 
+    # Take effect in a native window. Rendering to images and the browser ignore them.
+    def full_screen(enabled = true) = (@window_settings[:fullscreen] = enabled)
+    def cursor = (@window_settings[:cursor_visible] = true)
+    def no_cursor = (@window_settings[:cursor_visible] = false)
+
+    def apply_window_settings(window)
+      @window_settings.each do |name, value|
+        raise Error, "full_screen, cursor, and no_cursor require an rbgl version newer than 1.0.2" unless window.respond_to?(:"#{name}=")
+
+        window.public_send(:"#{name}=", value)
+      end
+      @window_settings.clear
+    end
+
     def frame
       prepare!
       if !@looping && @frame_count.positive? && !@redraw && @ui_events.empty?
@@ -140,12 +155,27 @@ module Gesso
       when :mouse_move
         @handlers[:mouse_moved].each(&:call)
         @handlers[:mouse_dragged].each(&:call) if @pressed
-      when :mouse_press then @pressed = true; @handlers[:mouse_pressed].each(&:call)
-      when :mouse_release then @pressed = false; @handlers[:mouse_released].each(&:call)
-      when :scroll then @handlers[:mouse_wheel].each { |handler| handler.call(event[:dy].to_f) }
-      when :key_press then @held_keys[@key = event[:key]] = true; @handlers[:key_pressed].each(&:call)
+      when :mouse_press
+        @gui_pressed = over_gui? unless @pressed || @gui_pressed
+        return if @gui_pressed
+
+        @pressed = true
+        @handlers[:mouse_pressed].each(&:call)
+      when :mouse_release
+        return @gui_pressed = false if @gui_pressed
+
+        @pressed = false
+        @handlers[:mouse_released].each(&:call)
+      when :scroll then @handlers[:mouse_wheel].each { |handler| handler.call(event[:dy].to_f) } unless over_gui?
+      when :key_press
+        return if @ui&.wants_keyboard?
+
+        @held_keys[@key = event[:key]] = true
+        @handlers[:key_pressed].each(&:call)
       when :key_release then @held_keys.delete(@key = event[:key]); @handlers[:key_released].each(&:call)
-      when :blur then @held_keys.clear
+      when :blur
+        @held_keys.clear
+        @gui_pressed = false
       end
     end
 
@@ -456,6 +486,13 @@ module Gesso
 
     private
 
+    # Twiddle versions without wants_mouse_at? only know the position of the previous frame.
+    def over_gui?
+      return false unless @ui
+
+      @ui.respond_to?(:wants_mouse_at?) ? @ui.wants_mouse_at?(@mouse_x, @mouse_y) : @ui.wants_mouse?
+    end
+
     def record_gif_frame
       return unless @gif_recorder
 
@@ -738,10 +775,9 @@ module Gesso
         window = RBGL::GUI::Window.new(width: sketch.width, height: sketch.height, title: "gesso", backend: backend, **options)
         until window.should_close?
           started = Process.clock_gettime(Process::CLOCK_MONOTONIC)
+          sketch.apply_window_settings(window)
           Array(window.poll_events_raw).each { |event| sketch.handle(sketch_event(event, sketch, window)) }
-          frame = sketch.frame
-          frame = frame.scale_nearest(window.width, window.height) unless same_size?(sketch, window)
-          window.set_pixels(frame.bytes)
+          window.set_pixels(fit(sketch.frame, window).bytes)
           delay = 1.0 / sketch.frame_rate - (Process.clock_gettime(Process::CLOCK_MONOTONIC) - started)
           sleep(delay) if delay.positive? && backend.to_sym != :file
         end
@@ -754,11 +790,29 @@ module Gesso
       def self.sketch_event(event, sketch, window)
         return event if same_size?(sketch, window) || !(event[:x] && event[:y])
 
-        event.merge(x: event[:x] * sketch.width.to_f / window.width, y: event[:y] * sketch.height.to_f / window.height)
+        x, y, width, height = viewport(sketch, window)
+        event.merge(x: (event[:x] - x) * sketch.width.to_f / width, y: (event[:y] - y) * sketch.height.to_f / height)
+      end
+
+      def self.fit(canvas, window)
+        return canvas if same_size?(canvas, window)
+
+        x, y, width, height = viewport(canvas, window)
+        scaled = canvas.scale_nearest(width, height)
+        return scaled if same_size?(scaled, window)
+
+        Tessel::Image.new(window.width, window.height, fill: "#000000").blit(scaled, x, y, blend: :copy)
+      end
+
+      # The centered part of the window that shows the sketch without changing its proportions.
+      def self.viewport(sketch, window)
+        scale = [window.width.fdiv(sketch.width), window.height.fdiv(sketch.height)].min
+        width, height = [sketch.width, sketch.height].map { |side| [(side * scale).round, 1].max }
+        [(window.width - width) / 2, (window.height - height) / 2, width, height]
       end
 
       def self.same_size?(sketch, window) = sketch.width == window.width && sketch.height == window.height
-      private_class_method :sketch_event, :same_size?
+      private_class_method :sketch_event, :fit, :viewport, :same_size?
     end
 
     class Web

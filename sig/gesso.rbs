@@ -13,6 +13,9 @@ module Gesso
     def no_tint: () -> untyped
     def image: (untyped source, Numeric x, Numeric y, ?Numeric? width, ?Numeric? height) -> untyped
     def create_graphics: (Integer width, Integer height) -> Sketch
+    def full_screen: (?boolish enabled) -> untyped
+    def cursor: () -> untyped
+    def no_cursor: () -> untyped
     def no_loop: () -> untyped
     def redraw: () -> untyped
     def key_pressed?: (?(Symbol | String) key) -> bool
