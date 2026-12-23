@@ -1,5 +1,6 @@
 # frozen_string_literal: true
 
+require "open3"
 require "tmpdir"
 require "flipbook"
 require "rbgl"
@@ -467,6 +468,51 @@ RSpec.describe Gesso do
     draw.call { [[2, 2], [5, 30], [20, 8], [35, 30], [38, 2]].each { |point| sketch.curve_vertex(*point) } }
     expect([[5, 30], [20, 8], [35, 30], [2, 2], [38, 2]].map { |x, y| sketch.get(x, y)[0] }).to eq([255, 255, 255, 0, 0])
     expect { draw.call { sketch.bezier_vertex(1, 2, 3, 4, 5, 6) } }.to raise_error(RuntimeError, /vertex before/)
+  end
+
+  describe "command line" do
+    def gesso(*arguments, sketch: nil)
+      root = File.expand_path("..", __dir__)
+      Dir.mktmpdir do |directory|
+        File.write(File.join(directory, "sketch.rb"), sketch) if sketch
+        output, status = Open3.capture2e(Gem.ruby, "-I#{root}/lib", "#{root}/exe/gesso", *arguments, chdir: directory)
+        [output, status.success?, Dir.children(directory).sort - ["sketch.rb"], *Dir[File.join(directory, "out/*")].sort.map { |path| Tessel.read(path) }]
+      end
+    end
+
+    it "passes keyword arguments through the top-level methods" do
+      output, success, _files, frame = gesso("render", "sketch.rb", sketch: <<~RUBY)
+        size 20, 10
+        draw do
+          background 0
+          stroke 255
+          begin_shape
+          vertex 1, 1
+          vertex 18, 1
+          vertex 18, 8
+          end_shape close: false
+        end
+      RUBY
+
+      expect([output, success]).to eq(["", true])
+      expect([frame[10, 1], frame[1, 4]]).to eq([[255, 255, 255, 255], [0, 0, 0, 255]])
+    end
+
+    it "finishes a GIF recording when it renders" do
+      output, success, files, *frames = gesso("render", "sketch.rb", sketch: "size 4, 4\nsave_gif 'a.gif', frames: 3, fps: 30\ndraw { background frame_count * 90 }\n")
+
+      expect([output, success, files, frames.length]).to eq(["", true, %w[a.gif out], 3])
+    end
+
+    it "explains wrong arguments in one line" do
+      expect(gesso("--help").first(2)).to match([/\Ausage: gesso render/, true])
+      { [] => /\Ausage/, %w[render] => /\Ausage/, %w[run missing.rb] => /\Agesso: no such file: missing.rb/, %w[render a.rb --frames x] => /\Agesso: invalid argument/ }.each do |arguments, message|
+        output, success = gesso(*arguments)
+        expect(output).to match(message)
+        expect(output.lines.length).to eq(1)
+        expect(success).to be(false)
+      end
+    end
   end
 
   it "renders and caches shader backgrounds" do

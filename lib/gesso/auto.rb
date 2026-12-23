@@ -24,10 +24,10 @@ module Gesso
       end
     end
 
-    def method_missing(name, *args, &block)
+    def method_missing(name, *args, **options, &block)
       sketch = Gesso::Auto.sketch
       return super unless sketch.respond_to?(name)
-      sketch.public_send(name, *args, &block)
+      sketch.public_send(name, *args, **options, &block)
     end
 
     def respond_to_missing?(name, include_private = false)

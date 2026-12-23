@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- Accept keyword arguments in top-level sketches, as in `end_shape close: false` and `save_gif "a.gif", frames: 30`.
+- Finish `save_gif` recordings in `gesso render`, add `gesso --help`, and explain wrong arguments in one line.
 - Add `bezier`, `bezier_vertex`, and `curve_vertex`.
 - Fade the canvas with a translucent `rect` about four times faster.
 - Add `color` and `lerp_color` to build colors that `fill`, `stroke`, `background`, and `set` accept in any color mode.
