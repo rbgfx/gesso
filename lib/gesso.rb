@@ -226,12 +226,13 @@ module Gesso
         count = [(Math::PI * [rx, ry].max * [Math.hypot(a, b), Math.hypot(c, d), 1.0].max).ceil, 16].max
         return polygon(count.times.map { |index| angle = index * 2 * Math::PI / count; [cx + Math.cos(angle) * rx, cy + Math.sin(angle) * ry] })
       end
-      ([(y).floor, 0].max..[(y + height).ceil, @height - 1].min).each do |row|
+      spans = ([(y).floor, 0].max..[(y + height).ceil, @height - 1].min).filter_map do |row|
         dy = (row + 0.5 - cy) / ry
         next if dy.abs > 1
         half = (rx * Math.sqrt(1 - dy * dy)).floor
-        @canvas.hspan((cx - half).floor, (cx + half).floor, row, @fill, blend: @fill.blend) if @fill_enabled
+        [(cx - half).floor, (cx + half).floor, row]
       end
+      fill_spans(spans) if @fill_enabled
       ellipse_outline(cx, cy, rx, ry) if @stroke_enabled
     end
 
@@ -570,32 +571,36 @@ module Gesso
     end
 
     def fill_spans(spans)
-      return if spans.empty?
-
       blend = @fill.blend
-      left, right, top = spans.first
-      bottom = spans.last[2]
-      rectangle = blend == :alpha && spans.length == bottom - top + 1 && spans.all? { |first, last, _| first == left && last == right }
-      return if rectangle && blend_rectangle(left, top, right, bottom)
+      return if blend == :alpha && blend_spans(spans)
 
       spans.each { |first, last, row| @canvas.hspan(first, last, row, @fill, blend: blend) }
     end
 
-    # Fading the whole canvas with a translucent rectangle meets few distinct colors, so blend each of them once.
-    def blend_rectangle(left, top, right, bottom)
-      left, right = [left, 0].max, [right, @width - 1].min
-      return true if left > right
+    # A translucent shape usually covers few distinct colors, so blend each of them once instead of every pixel.
+    def blend_spans(spans)
+      spans = spans.map { |first, last, row| [[first, 0].max, [last, @width - 1].min, row] }.select { |first, last, _| first <= last }
+      return true if spans.empty?
 
-      width, height = right - left + 1, bottom - top + 1
-      pixels = @canvas.crop(left, top, width, height).bytes.unpack("N*")
+      left, top, bottom = spans.map(&:first).min, *spans.map(&:last).minmax
+      width, height = spans.map { |span| span[1] }.max - left + 1, bottom - top + 1
+      region = @canvas.crop(left, top, width, height).bytes
+      slices = spans.map { |first, last, row| [((row - top) * width + first - left) * 4, (last - first + 1) * 4] }
+      pixels = slices.map { |slice| region.byteslice(*slice) }.join.unpack("N*")
       colors = pixels.uniq
       return if colors.length * 4 > pixels.length
 
       blended = Tessel::Image.from_rgba(colors.length, 1, colors.pack("N*"))
       blended.hspan(0, colors.length - 1, 0, @fill, blend: :alpha)
       results = colors.zip(blended.bytes.unpack("N*")).to_h
-      bytes = pixels.map { |pixel| results[pixel] }.pack("N*")
-      @canvas.blit(Tessel::Image.from_rgba(width, height, bytes), left, top, blend: :copy)
+      painted = pixels.map { |pixel| results[pixel] }.pack("N*")
+      result = region.dup
+      start = 0
+      slices.each do |offset, length|
+        result[offset, length] = painted.byteslice(start, length)
+        start += length
+      end
+      @canvas.blit(Tessel::Image.from_rgba(width, height, result), left, top, blend: :copy)
     end
 
     def stroke_path(segments)

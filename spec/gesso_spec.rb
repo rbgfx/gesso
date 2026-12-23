@@ -251,6 +251,24 @@ RSpec.describe Gesso do
     expect(sketch.canvas[1, 1]).to eq([35, 1, 2, 255])
   end
 
+  it "blends translucent shapes over few or many colors and past the canvas edge" do
+    [[[10, 20, 30, 255]], (0...1024).map { |index| [index % 256, index / 4, 90, 255] }].each do |colors|
+      sketch = Gesso::Sketch.new(width: 32, height: 32)
+      sketch.no_stroke
+      1024.times { |index| sketch.set(index % 32, index / 32, colors[index % colors.length]) }
+      before = sketch.canvas.dup
+      sketch.fill 200, 100, 50, 128
+      sketch.circle 28, 16, 10
+      mask = Gesso::Sketch.new(width: 32, height: 32).tap { |opaque| opaque.no_stroke; opaque.circle 28, 16, 10 }.canvas
+
+      1024.times do |index|
+        x, y = index % 32, index / 32
+        before.fill_rect(x, y, 1, 1, [200, 100, 50, 128], blend: :alpha) if mask[x, y][3] == 255
+      end
+      expect(sketch.canvas.bytes == before.bytes).to be(true)
+    end
+  end
+
   it "leaves color arrays unchanged" do
     sketch = Gesso::Sketch.new(width: 1, height: 1)
     color = [1, 2, 3, 4]
