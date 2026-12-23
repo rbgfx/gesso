@@ -9,6 +9,12 @@ module Gesso
   class Error < StandardError; end
 
   class Sketch
+    # Tessel reads a packed color whose first byte is "#" as hexadecimal text, so colors stay unpacked here.
+    Paint = Struct.new(:to_bytes) do
+      def blend = to_bytes[3] == 255 ? :copy : :alpha
+    end
+    private_constant :Paint
+
     attr_reader :canvas, :width, :height, :frame_count, :mouse_x, :mouse_y, :key
 
     def initialize(width: 640, height: 480, seed: Random.new_seed)
@@ -21,8 +27,8 @@ module Gesso
       @mouse_x = @mouse_y = 0
       @pmouse_x = @pmouse_y = 0
       @pressed = false
-      @fill = Tessel::Color.pack([255, 255, 255, 255])
-      @stroke = Tessel::Color.pack([0, 0, 0, 255])
+      @fill = Paint.new([255, 255, 255, 255])
+      @stroke = Paint.new([0, 0, 0, 255])
       @color_mode = :rgb
       @color_ranges = [255.0, 255.0, 255.0, 255.0]
       @rect_mode = :corner
@@ -117,7 +123,7 @@ module Gesso
     end
 
     def background(*args)
-      @canvas.clear(color(*args))
+      @canvas.clear(paint(*args))
     end
 
     def color_mode(mode = :rgb, max1 = 255, max2 = max1, max3 = max1, max_alpha = 255)
@@ -129,9 +135,9 @@ module Gesso
       @color_ranges = ranges
     end
 
-    def fill(*args) = (@fill_enabled = true; @fill = color(*args))
+    def fill(*args) = (@fill_enabled = true; @fill = paint(*args))
     def no_fill = (@fill_enabled = false)
-    def stroke(*args) = (@stroke_enabled = true; @stroke = color(*args))
+    def stroke(*args) = (@stroke_enabled = true; @stroke = paint(*args))
     def no_stroke = (@stroke_enabled = false)
     def stroke_weight(value) = (@stroke_weight = [value.to_f, 1].max)
     def stroke_cap(mode)
@@ -194,7 +200,7 @@ module Gesso
         dy = (row + 0.5 - cy) / ry
         next if dy.abs > 1
         half = (rx * Math.sqrt(1 - dy * dy)).floor
-        @canvas.hspan((cx - half).floor, (cx + half).floor, row, @fill, blend: @fill.getbyte(3) == 255 ? :copy : :alpha) if @fill_enabled
+        @canvas.hspan((cx - half).floor, (cx + half).floor, row, @fill, blend: @fill.blend) if @fill_enabled
       end
       ellipse_outline(cx, cy, rx, ry) if @stroke_enabled
     end
@@ -254,7 +260,10 @@ module Gesso
     def rotate(angle) = multiply_matrix([Math.cos(angle), Math.sin(angle), -Math.sin(angle), Math.cos(angle), 0, 0])
 
     def random_seed(seed) = (@random = Random.new(seed))
-    def random(maximum = 1, maximum2 = nil) = maximum2 ? @random.rand(maximum.to_f...maximum2.to_f) : @random.rand(maximum.to_f)
+    def random(maximum = 1, maximum2 = nil)
+      low, high = maximum2 ? [maximum.to_f, maximum2.to_f] : [0.0, maximum.to_f]
+      low < high ? @random.rand(low...high) : low
+    end
     def noise_seed(seed) = (@noise_seed = Integer(seed))
     def noise(x, y = 0, z = 0)
       x, y, z = x.to_f, y.to_f, z.to_f
@@ -375,22 +384,20 @@ module Gesso
       close if @gif_recorder[:remaining].zero?
     end
 
-    def color(*args)
+    def paint(*args)
       args = args.first if args.length == 1 && args.first.is_a?(Array)
-      return Tessel::Color.pack(args) if args.is_a?(String)
-      args = [args] if args.is_a?(Numeric)
-      args = Array(args)
-      return Tessel::Color.pack(args.first) if args.length == 1 && args.first.is_a?(String)
+      return Paint.new(Tessel::Color.pack(args.first).bytes) if args.length == 1 && args.first.is_a?(String)
       raise ArgumentError, "color needs 1 to 4 channels" unless (1..4).cover?(args.length)
-      alpha = args.length == 2 ? args[1] : (args.length == 4 ? args.pop : @color_ranges[3])
-      channels = args.length <= 2 ? [args[0]] * 3 : args
+      alpha = args.length.even? ? args.last : @color_ranges[3]
+      return Paint.new([*Tessel::Color.pack(args.first).bytes.first(3), scale_color(alpha, @color_ranges[3])]) if args.first.is_a?(String)
+
+      channels = args.length <= 2 ? [args[0]] * 3 : args.first(3)
       channels = if @color_mode == :hsb
         hsb_to_rgb(channels).map { |value| (value * 255.0).round }
       else
         channels.each_with_index.map { |value, index| scale_color(value, @color_ranges[index]) }
       end
-      channels << scale_color(alpha, @color_ranges[3])
-      Tessel::Color.pack(channels)
+      Paint.new([*channels, scale_color(alpha, @color_ranges[3])])
     end
 
     def multiply_matrix(other)
@@ -457,7 +464,7 @@ module Gesso
           next if first[1] == second[1] || y + 0.5 < [first[1], second[1]].min || y + 0.5 >= [first[1], second[1]].max
           first[0] + (y + 0.5 - first[1]) * (second[0] - first[0]) / (second[1] - first[1])
         end.sort
-        intersections.each_slice(2) { |left, right| @canvas.hspan(left.ceil, right.floor - 1, y, @fill, blend: @fill.getbyte(3) == 255 ? :copy : :alpha) if @fill_enabled && right }
+        intersections.each_slice(2) { |left, right| @canvas.hspan(left.ceil, right.floor - 1, y, @fill, blend: @fill.blend) if @fill_enabled && right }
       end
       stroke_segments(edges) if @stroke_enabled
     end
@@ -472,10 +479,10 @@ module Gesso
       segments.each do |first, last|
         segment_rows(first, last).each { |row, span| rows[row] << span }
       end
-      opaque = @stroke.getbyte(3) == 255
+      blend = @stroke.blend
       rows.each do |row, spans|
-        spans = merge_spans(spans) unless opaque
-        spans.each { |left, right| @canvas.hspan(left, right, row, @stroke, blend: opaque ? :copy : :alpha) }
+        spans = merge_spans(spans) if blend == :alpha
+        spans.each { |left, right| @canvas.hspan(left, right, row, @stroke, blend: blend) }
       end
     end
 

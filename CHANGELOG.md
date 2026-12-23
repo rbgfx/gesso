@@ -3,6 +3,10 @@
 ## [Unreleased]
 
 - Draw thick strokes, `noise`, and `shader_background` several times faster.
+- Accept colors whose red channel is 35, which previously raised an error.
+- Stop `fill`, `stroke`, and `background` from removing the alpha value from a color array passed by the caller.
+- Accept an alpha value after a hexadecimal color, as in `fill "#ff0000", 128`.
+- Return the lower bound from `random` when the range is empty instead of raising.
 - Blend translucent strokes with the canvas once per pixel instead of replacing pixels or stacking up along the line.
 
 ## [0.2.2] - 2026-09-26

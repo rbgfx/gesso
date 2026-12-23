@@ -238,6 +238,32 @@ RSpec.describe Gesso do
     end
   end
 
+  it "accepts every channel value" do
+    sketch = Gesso::Sketch.new(width: 4, height: 4)
+    sketch.background(35)
+    sketch.fill(35, 1, 2)
+    sketch.stroke(35, 3, 4)
+    sketch.rect(0, 0, 3, 3)
+
+    expect(sketch.canvas[3, 0]).to eq([35, 3, 4, 255])
+    expect(sketch.canvas[1, 1]).to eq([35, 1, 2, 255])
+  end
+
+  it "leaves color arrays unchanged" do
+    sketch = Gesso::Sketch.new(width: 1, height: 1)
+    color = [1, 2, 3, 4]
+    2.times { sketch.background(color) }
+    sketch.background("#010203", 4)
+
+    expect(color).to eq([1, 2, 3, 4])
+    expect(sketch.canvas[0, 0]).to eq([1, 2, 3, 4])
+  end
+
+  it "returns the lower bound for an empty random range" do
+    sketch = Gesso::Sketch.new
+    expect([sketch.random(0), sketch.random(5, 5), sketch.random(5, 2)]).to eq([0.0, 5.0, 5.0])
+  end
+
   it "scales and aligns text" do
     sketch = Gesso::Sketch.new(width: 40, height: 24)
     sketch.fill(255)
