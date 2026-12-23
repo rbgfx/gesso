@@ -3,6 +3,8 @@ module Gesso
   class Sketch
     def color: (*untyped channels) -> String
     def lerp_color: (untyped start, untyped stop, Numeric amount) -> String
+    def rect: (Numeric x, Numeric y, Numeric width, Numeric height, ?Numeric radius) -> untyped
+    def square: (Numeric x, Numeric y, Numeric size, ?Numeric radius) -> untyped
     def arc: (Numeric x, Numeric y, Numeric width, Numeric height, Numeric start_angle, Numeric stop_angle, ?Symbol mode) -> untyped
     def bezier: (Numeric x1, Numeric y1, Numeric control_x1, Numeric control_y1, Numeric control_x2, Numeric control_y2, Numeric x2, Numeric y2) -> untyped
     def bezier_vertex: (Numeric control_x1, Numeric control_y1, Numeric control_x2, Numeric control_y2, Numeric x, Numeric y) -> untyped

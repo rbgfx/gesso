@@ -212,6 +212,20 @@ RSpec.describe Gesso do
     expect { sketch.ellipse_mode(:corner) }.not_to raise_error
   end
 
+  it "rounds the corners of rectangles" do
+    sketch = Gesso::Sketch.new(width: 40, height: 30)
+    sketch.no_stroke
+    sketch.fill 255, 0, 0
+    filled = ->((x, y)) { sketch.get(x, y)[3] == 255 }
+    sketch.rect 5, 5, 20, 10, 4
+    expect([[5, 5], [24, 5], [24, 14], [5, 14]].map(&filled)).to all(be(false))
+    expect([[9, 5], [5, 9], [24, 10], [15, 14], [6, 7]].map(&filled)).to all(be(true))
+
+    sketch.canvas.clear([0, 0, 0, 0])
+    sketch.square 10, 5, 20, 100
+    expect([[11, 6], [28, 23], [20, 5], [20, 24], [10, 15]].map(&filled)).to eq([false, false, true, true, true])
+  end
+
   it "applies stroke weight and honors no_stroke for points" do
     sketch = Gesso::Sketch.new(width: 12, height: 12)
     sketch.no_fill

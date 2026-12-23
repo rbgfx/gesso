@@ -204,9 +204,19 @@ module Gesso
       stroke_path([[[x1, y1], [x2, y2]]])
     end
 
-    def rect(x, y, width, height)
+    def rect(x, y, width, height, radius = 0)
       x, y = x - width / 2.0, y - height / 2.0 if @rect_mode == :center
-      polygon([[x, y], [x + width, y], [x + width, y + height], [x, y + height]])
+      right, bottom = x + width, y + height
+      radius = [radius, width / 2.0, height / 2.0].min
+      return polygon([[x, y], [right, y], [right, bottom], [x, bottom]]) if radius <= 0
+
+      a, b, c, d = @matrix
+      count = [(radius * [Math.hypot(a, b), Math.hypot(c, d)].max / 2).ceil, 8].max
+      centers = [[right - radius, y + radius], [right - radius, bottom - radius], [x + radius, bottom - radius], [x + radius, y + radius]]
+      points = centers.each_with_index.flat_map do |(cx, cy), quarter|
+        (0..count).map { |step| angle = (quarter - 1 + step.fdiv(count)) * Math::PI / 2; [cx + Math.cos(angle) * radius, cy + Math.sin(angle) * radius] }
+      end
+      polygon(points)
     end
 
     def rect_mode(mode)
@@ -215,7 +225,7 @@ module Gesso
       @rect_mode = mode
     end
 
-    def square(x, y, size) = rect(x, y, size, size)
+    def square(x, y, size, radius = 0) = rect(x, y, size, size, radius)
 
     def ellipse(x, y, width, height)
       case @ellipse_mode

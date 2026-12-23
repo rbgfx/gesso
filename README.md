@@ -66,7 +66,7 @@ end
 sketch.canvas.write("shot.png")
 ~~~
 
-`color` converts channels in the current color mode to a value that `fill`, `stroke`, `background`, and `set` accept in any mode, and `lerp_color` mixes two of them. `arc` takes `:open`, `:chord` (default), or `:pie` as its last argument:
+`color` converts channels in the current color mode to a value that `fill`, `stroke`, `background`, and `set` accept in any mode, and `lerp_color` mixes two of them. `arc` takes `:open`, `:chord` (default), or `:pie` as its last argument. `rect` and `square` take a corner radius as an optional last argument:
 
 ~~~ruby
 Gesso.run(width: 320, height: 200) do
@@ -77,6 +77,7 @@ Gesso.run(width: 320, height: 200) do
     background 16, 24, 39
     fill lerp_color("#f07850", "#50a0f0", frame_count % 60 / 60.0)
     arc width / 2, height / 2, 120 * zoom, 120 * zoom, 0, radians(270), :pie
+    rect 10, 160, 80, 30, 8
   end
 end
 ~~~
