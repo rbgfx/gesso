@@ -12,6 +12,7 @@
 - Add `bezier`, `bezier_vertex`, and `curve_vertex`.
 - Round the corners of `rect` and `square` with an optional last argument.
 - Fill translucent shapes about four times faster on areas of few colors, including a `rect` that fades the whole canvas.
+- Fill polygons, rounded rectangles, and transformed shapes faster.
 - Add `color` and `lerp_color` to build colors that `fill`, `stroke`, `background`, and `set` accept in any color mode.
 - Add the `:open`, `:chord`, and `:pie` arc modes, and draw arcs whose angles are integers.
 - Add `key_pressed?` to check whether a key is held while drawing.

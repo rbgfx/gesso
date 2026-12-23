@@ -669,6 +669,18 @@ RSpec.describe Gesso do
     expect([drawn, sketch.get(0, 0)[0]]).to eq([2, 200])
   end
 
+  it "fills concave polygons and shapes that reach over the canvas" do
+    sketch = Gesso::Sketch.new(width: 6, height: 4)
+    sketch.no_stroke
+    sketch.background(0)
+    sketch.begin_shape
+    [[-2, -3], [8, -3], [8, 3], [3, 1], [-2, 3]].each { |x, y| sketch.vertex(x, y) }
+    sketch.end_shape
+
+    rows = 4.times.map { |y| 6.times.map { |x| sketch.get(x, y)[0].positive? ? "#" : "." }.join }
+    expect(rows).to eq(%w[###### ##..## ...... ......])
+  end
+
   describe "command line" do
     def gesso(*arguments, sketch: nil)
       root = File.expand_path("..", __dir__)

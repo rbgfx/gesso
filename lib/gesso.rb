@@ -624,18 +624,24 @@ module Gesso
       min_y = [[points.map(&:last).min.floor, 0].max, @height - 1].min
       max_y = [[points.map(&:last).max.ceil, 0].max, @height - 1].min
       edges = points.each_cons(2).to_a + [[points[-1], points[0]]]
-      spans = []
-      (min_y..max_y).each do |y|
-        next unless @fill_enabled
-
-        intersections = edges.filter_map do |first, second|
-          next if first[1] == second[1] || y + 0.5 < [first[1], second[1]].min || y + 0.5 >= [first[1], second[1]].max
-          first[0] + (y + 0.5 - first[1]) * (second[0] - first[0]) / (second[1] - first[1])
-        end.sort
-        intersections.each_slice(2) { |left, right| spans << [(left - 0.5).ceil, (right - 0.5).ceil - 1, y] if right }
-      end
-      fill_spans(spans)
+      fill_spans(polygon_spans(edges, min_y, max_y)) if @fill_enabled
       stroke_segments(close ? edges : edges[0...-1]) if @stroke_enabled
+    end
+
+    # Visits only the rows that each edge crosses.
+    def polygon_spans(edges, min_y, max_y)
+      crossings = Array.new(max_y - min_y + 1) { [] }
+      edges.each do |(x1, y1), (x2, y2)|
+        next if y1 == y2
+
+        top, bottom = y1 < y2 ? [y1, y2] : [y2, y1]
+        ([(top - 0.5).ceil, min_y].max..[(bottom - 0.5).ceil - 1, max_y].min).each do |y|
+          crossings[y - min_y] << x1 + (y + 0.5 - y1) * (x2 - x1) / (y2 - y1)
+        end
+      end
+      crossings.each_with_index.flat_map do |row, index|
+        row.sort.each_slice(2).filter_map { |left, right| [(left - 0.5).ceil, (right - 0.5).ceil - 1, min_y + index] if right }
+      end
     end
 
     def fill_spans(spans)
