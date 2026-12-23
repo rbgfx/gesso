@@ -603,19 +603,19 @@ module Gesso
       rows = [top.floor, 0].max...[bottom.ceil, @height].min
       return if columns.none? || rows.none?
 
-      bytes = source.bytes
-      pixels = String.new(capacity: columns.size * rows.size * 4, encoding: Encoding::BINARY)
-      rows.each do |row|
+      source_width, source_height = source.width, source.height
+      pixels = source.bytes.unpack("N*")
+      offsets = columns.map { |column| dx = column + 0.5 - e; [d * dx, b * dx] }
+      sampled = rows.flat_map do |row|
         dy = row + 0.5 - f
-        columns.each do |column|
-          dx = column + 0.5 - e
-          source_x = ((d * dx - c * dy) / determinant - x).floor
-          source_y = ((a * dy - b * dx) / determinant - y).floor
-          inside = source_x >= 0 && source_x < source.width && source_y >= 0 && source_y < source.height
-          pixels << (inside ? bytes.byteslice((source_y * source.width + source_x) * 4, 4) : "\0\0\0\0")
+        across, down = c * dy, a * dy
+        offsets.map do |right, below|
+          source_x = ((right - across) / determinant - x).floor
+          source_y = ((down - below) / determinant - y).floor
+          source_x >= 0 && source_x < source_width && source_y >= 0 && source_y < source_height ? pixels[source_y * source_width + source_x] : 0
         end
       end
-      @canvas.blit(Tessel::Image.from_rgba(columns.size, rows.size, pixels), columns.begin, rows.begin, blend: :alpha)
+      @canvas.blit(Tessel::Image.from_rgba(columns.size, rows.size, sampled.pack("N*")), columns.begin, rows.begin, blend: :alpha)
     end
 
     def polygon(points, close: true)
