@@ -1,6 +1,6 @@
 # Changelog
 
-## [Unreleased]
+## [0.3.0] - 2026-12-24
 
 - Add `full_screen`, `cursor`, and `no_cursor`.
 - Stop clicks, drags, wheel steps, and typing on a `gui` panel from also reaching the sketch.
