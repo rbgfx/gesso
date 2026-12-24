@@ -669,6 +669,65 @@ RSpec.describe Gesso do
     expect([drawn, sketch.get(0, 0)[0]]).to eq([2, 200])
   end
 
+  describe "a window after no_loop" do
+    let(:log) { [] }
+    let(:sketch) { Gesso::Sketch.new(width: 2, height: 2) }
+
+    # Each script entry is one wait: a list of events, or a block to run while the window waits.
+    def run_window(*script, waits: true)
+      log = self.log
+      events = []
+      closed = false
+      window = Object.new
+      { width: 2, height: 2, close: nil }.each { |name, value| window.define_singleton_method(name) { value } }
+      window.define_singleton_method(:should_close?) { closed }
+      window.define_singleton_method(:poll_events_raw) { events.shift(events.length) }
+      window.define_singleton_method(:set_pixels) { |_bytes| log << :present; closed = true if log.count(:present) == 5 }
+      if waits
+        window.define_singleton_method(:wait_events) do |timeout|
+          log << :wait
+          step = script.shift
+          closed = true if script.empty?
+          step.is_a?(Array) ? events.concat(step).any? : (step.call; false)
+        end
+      end
+      require "rbgl"
+      allow(RBGL::GUI::Window).to receive(:new).and_return(window)
+      allow(Gesso::Runner::Window).to receive(:sleep)
+      Gesso::Runner::Window.run(sketch)
+      log
+    end
+
+    before do
+      sketch.setup { sketch.no_loop }
+      sketch.draw { log << :draw; sketch.background(0) }
+    end
+
+    it "waits for events instead of presenting the same picture" do
+      sketch.mouse_pressed { sketch.redraw }
+      click = [{ type: :mouse_press, x: 0, y: 0 }]
+
+      expect(run_window([], [], click, [])).to eq(%i[draw present wait wait wait draw present wait])
+    end
+
+    it "draws after a redraw from another thread" do
+      expect(run_window([], -> { Thread.new { sketch.redraw }.join }, [], [])).to eq(%i[draw present wait wait draw present wait wait])
+    end
+
+    it "keeps its pace while it animates, records a GIF, or has an rbgl version that cannot wait" do
+      expect(run_window(waits: false)).to eq([:draw] + [:present] * 5)
+      log.clear
+      sketch.no_loop(false)
+      expect(run_window).to eq(%i[draw present] * 5)
+      log.clear
+      sketch.no_loop
+      Dir.mktmpdir do |directory|
+        sketch.save_gif(File.join(directory, "still.gif"), frames: 9)
+        expect(run_window).to eq([:present] * 5)
+      end
+    end
+  end
+
   it "animates again after no_loop is turned off" do
     sketch = Gesso::Sketch.new(width: 2, height: 2)
     drawn = 0

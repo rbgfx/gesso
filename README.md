@@ -163,7 +163,7 @@ Gesso.run(width: 480, height: 320, runner: :window) do
 end
 ~~~
 
-Call `no_loop` when a sketch draws a still picture. The window stays open, and `redraw` draws one more frame, for example from a `mouse_pressed` handler. `no_loop false` continues the animation. This game pauses with P and shows its name in the title bar:
+Call `no_loop` when a sketch draws a still picture. The window stays open, and `redraw` draws one more frame, for example from a `mouse_pressed` handler. `no_loop false` continues the animation. While nothing changes, the window sleeps until the next event, if the rbgl version is newer than 1.0.2 and, on macOS, the metaco version is newer than 0.3.0. This game pauses with P and shows its name in the title bar:
 
 ~~~ruby
 Gesso.run(width: 320, height: 200, runner: :window) do

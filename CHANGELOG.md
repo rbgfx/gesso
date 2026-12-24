@@ -7,7 +7,7 @@
 - Add `create_graphics` to draw on an offscreen layer that `image` accepts.
 - Add `tint` and `no_tint` to color and fade images.
 - Add `title` to name the window.
-- Add `no_loop` and `redraw` for sketches that draw a still picture. `no_loop false` continues the animation.
+- Add `no_loop` and `redraw` for sketches that draw a still picture. `no_loop false` continues the animation. While nothing changes, the window sleeps until the next event instead of using the CPU.
 - Accept keyword arguments in top-level sketches, as in `end_shape close: false` and `save_gif "a.gif", frames: 30`.
 - Finish `save_gif` recordings in `gesso render`, add `gesso --help`, and explain wrong arguments in one line.
 - Add `bezier`, `bezier_vertex`, and `curve_vertex`.

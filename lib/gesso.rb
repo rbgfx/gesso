@@ -127,7 +127,7 @@ module Gesso
 
     def frame
       prepare!
-      if !@looping && @frame_count.positive? && !@redraw && @ui_events.empty?
+      if still?
         record_gif_frame
         return @canvas
       end
@@ -149,6 +149,9 @@ module Gesso
       record_gif_frame
       @canvas
     end
+
+    # Tells whether nothing will change on the canvas before the next event or call to redraw.
+    def idle? = still? && @gif_recorder.nil?
 
     def handle(event)
       type = event[:type]&.to_sym
@@ -494,6 +497,8 @@ module Gesso
 
     private
 
+    def still? = !@looping && @frame_count.positive? && !@redraw && @ui_events.empty?
+
     # Twiddle versions without wants_mouse_at? only know the position of the previous frame.
     def over_gui?
       return false unless @ui
@@ -782,14 +787,20 @@ module Gesso
     end
 
     class Window
+      # How soon a sketch that waits for input notices a redraw from another thread, in seconds.
+      IDLE_WAIT = 0.1
+      private_constant :IDLE_WAIT
+
       def self.run(sketch, backend: :auto, frames: nil, output_dir: ".")
         require "rbgl"
         sketch.prepare!
         options = backend.to_sym == :file ? { format: :ppm, max_frames: frames || 1, output_dir: output_dir } : {}
         window = RBGL::GUI::Window.new(width: sketch.width, height: sketch.height, title: sketch.title, backend: backend, **options)
         until window.should_close?
-          started = Process.clock_gettime(Process::CLOCK_MONOTONIC)
           sketch.apply_window_settings(window)
+          next if sketch.idle? && window.respond_to?(:wait_events) && !window.wait_events(IDLE_WAIT)
+
+          started = Process.clock_gettime(Process::CLOCK_MONOTONIC)
           Array(window.poll_events_raw).each { |event| sketch.handle(sketch_event(event, sketch, window)) }
           window.set_pixels(fit(sketch.frame, window).bytes)
           delay = 1.0 / sketch.frame_rate - (Process.clock_gettime(Process::CLOCK_MONOTONIC) - started)
