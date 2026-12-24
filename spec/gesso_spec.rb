@@ -495,6 +495,98 @@ RSpec.describe Gesso do
     expect { sketch.create_graphics(0, 4) }.to raise_error(ArgumentError, "size must be positive")
   end
 
+  describe "blend_mode" do
+    def painted(mode, color, background)
+      sketch = Gesso::Sketch.new(width: 12, height: 12)
+      sketch.background(background)
+      sketch.blend_mode(mode)
+      sketch.no_stroke
+      sketch.fill(color)
+      sketch.rect(0, 0, 4, 4)
+      sketch.get(1, 1)
+    end
+
+    it "mixes a color with the canvas in every mode" do
+      opaque = %i[blend add subtract multiply screen lightest darkest difference].to_h { |mode| [mode, painted(mode, [200, 100, 0], [100, 50, 40])] }
+      expect(opaque).to eq(
+        blend: [200, 100, 0, 255], add: [255, 150, 40, 255], subtract: [0, 0, 40, 255], multiply: [78, 20, 0, 255],
+        screen: [222, 130, 40, 255], lightest: [200, 100, 40, 255], darkest: [100, 50, 0, 255], difference: [100, 50, 40, 255]
+      )
+      faint = %i[add subtract multiply screen lightest darkest difference].to_h { |mode| [mode, painted(mode, [200, 100, 0, 51], [100, 50, 40])] }
+      expect(faint).to eq(
+        add: [140, 70, 40, 255], subtract: [60, 30, 40, 255], multiply: [96, 44, 32, 255],
+        screen: [124, 66, 40, 255], lightest: [120, 60, 40, 255], darkest: [100, 50, 32, 255], difference: [100, 50, 40, 255]
+      )
+    end
+
+    it "draws unchanged colors on the empty parts of a layer and adds up light there" do
+      layer = Gesso::Sketch.new(width: 40, height: 40).create_graphics(8, 8)
+      layer.no_stroke
+      layer.blend_mode(:add)
+      layer.fill(255, 0, 100, 100)
+      layer.rect(0, 0, 8, 4)
+      expect([layer.get(0, 0), layer.get(0, 5)]).to eq([[255, 0, 100, 100], [0, 0, 0, 0]])
+      layer.rect(0, 0, 8, 4)
+      expect(layer.get(0, 0)).to eq([255, 0, 100, 200])
+      layer.rect(0, 0, 8, 4)
+      expect(layer.get(0, 0)).to eq([255, 0, 118, 255])
+
+      layer.background(100, 100, 100, 128)
+      layer.blend_mode(:multiply)
+      layer.fill(0, 255, 0)
+      layer.rect(0, 0, 8, 4)
+      expect(layer.get(0, 0)).to eq([0, 177, 0, 255])
+    end
+
+    it "applies to strokes, images, layers, and text, but not to background" do
+      sketch = Gesso::Sketch.new(width: 40, height: 40)
+      sketch.background(10, 20, 30)
+      sketch.blend_mode(:add)
+      sketch.stroke(1, 1, 1)
+      sketch.no_fill
+      sketch.stroke_weight(3)
+      sketch.begin_shape
+      [[5, 5], [30, 5], [30, 30], [5, 5]].each { |x, y| sketch.vertex(x, y) }
+      sketch.end_shape
+      expect(sketch.canvas.bytes.unpack("N*").uniq).to contain_exactly(0x0a141eff, 0x0b151fff)
+
+      sketch.background(10, 20, 30)
+      layer = sketch.create_graphics(4, 4)
+      layer.background(100, 0, 0)
+      layer.set(3, 3, [0, 0, 0, 0])
+      sketch.image(layer, -2, 38)
+      sketch.image(layer, 60, 0)
+      sketch.translate(20, 20)
+      sketch.rotate(Math::PI / 2)
+      sketch.image(layer, 0, 0)
+      expect([[0, 38], [1, 39], [2, 38], [19, 20], [16, 23]].map { |x, y| sketch.get(x, y)[0] }).to eq([110, 110, 10, 110, 10])
+    end
+
+    it "places text like the normal mode" do
+      covered = %i[blend add].map do |mode|
+        sketch = Gesso::Sketch.new(width: 60, height: 30)
+        sketch.background(0)
+        sketch.blend_mode(mode)
+        sketch.fill(90)
+        sketch.translate(1.5, 0)
+        sketch.text("Ay", 3.7, 4.6)
+        sketch.text("clipped", -5, 20)
+        sketch.canvas.bytes
+      end
+      expect(covered[0]).to eq(covered[1])
+      expect(covered[0].bytes).to include(90)
+    end
+
+    it "keeps the mode between frames and names the modes in its error" do
+      sketch = Gesso::Sketch.new(width: 4, height: 4)
+      sketch.setup { sketch.background(0); sketch.no_stroke; sketch.fill(20); sketch.blend_mode("add") }
+      sketch.draw { sketch.rect(0, 0, 4, 4) }
+      3.times { sketch.frame }
+      expect(sketch.get(0, 0)).to eq([60, 60, 60, 255])
+      expect { sketch.blend_mode(:glow) }.to raise_error(ArgumentError, /:blend, :add, .*:difference/)
+    end
+  end
+
   it "changes the canvas through pixels" do
     sketch = Gesso::Sketch.new(width: 2, height: 2)
     sketch.background("#102030")

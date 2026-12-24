@@ -18,7 +18,7 @@ Gesso is a small creative-coding DSL for sketches that run in an RBGL window or 
 ## Features
 
 - Immediate-mode setup and draw callbacks.
-- Lines, shapes, images, transforms, text, and configurable stroke styles.
+- Lines, shapes, images, transforms, text, configurable stroke styles, and blend modes.
 - RGB and HSB color modes with corner, center, and radius shape modes.
 - Seeded random values and deterministic smooth noise.
 - Optional rlsl shader backgrounds and Twiddle control panels.
@@ -130,6 +130,29 @@ end
 ~~~
 
 A layer starts with default styles, and `background 0, 0` makes it transparent again. Its transform is not reset between frames. Call `reset_matrix` on the layer to reset it.
+
+`blend_mode` chooses how shapes, images, layers, and text mix with what is below them. `:add` adds up the light, so overlapping translucent shapes glow. The other modes are `:subtract`, `:multiply`, `:screen`, `:lightest`, `:darkest`, `:difference`, and the normal `:blend`. The mode stays until you change it, and `background` ignores it:
+
+~~~ruby
+Gesso.run(width: 320, height: 200) do
+  no_stroke
+
+  draw do
+    background 16, 24, 39
+    blend_mode :add
+    40.times do |index|
+      angle = index * 0.4 + frame_count / 20.0
+      fill 255, 110, 40, 30
+      circle width / 2 + Math.cos(angle) * index * 2, height / 2 + Math.sin(angle) * index * 2, 16
+    end
+    blend_mode :blend
+    fill 255
+    text "GLOW", 10, 10
+  end
+end
+~~~
+
+On the transparent parts of a layer every mode draws the color unchanged.
 
 `pixels` holds the whole canvas as numbers from 0 to 255: red, green, blue, and alpha of the first pixel, then of the next one in the row, as in p5.js. `load_pixels` reads the canvas, and `update_pixels` writes the numbers back. This is faster than calling `get` or `set` for every pixel. Layers have these methods too:
 
@@ -293,7 +316,7 @@ end
 | Sketch | `size`, `title`, `setup`, `draw`, `gui`, `frame_rate`, `frame_count`, `millis`, `no_loop`, `redraw`, `full_screen`, `cursor`, `no_cursor`, `width`, `height` |
 | Input | `mouse_x`, `mouse_y`, `pmouse_x`, `pmouse_y`, `mouse_pressed?`, `mouse_button`, `key`, `key_pressed?`, and the handlers `mouse_pressed`, `mouse_released`, `mouse_moved`, `mouse_dragged`, `mouse_wheel`, `key_pressed`, `key_released` |
 | Shapes | `point`, `line`, `rect`, `square`, `circle`, `ellipse`, `triangle`, `quad`, `arc`, `bezier`, `begin_shape`, `vertex`, `bezier_vertex`, `curve_vertex`, `end_shape` |
-| Style | `background`, `fill`, `no_fill`, `stroke`, `no_stroke`, `stroke_weight`, `stroke_cap`, `stroke_join`, `rect_mode`, `ellipse_mode`, `color_mode`, `color`, `lerp_color` |
+| Style | `background`, `fill`, `no_fill`, `stroke`, `no_stroke`, `stroke_weight`, `stroke_cap`, `stroke_join`, `rect_mode`, `ellipse_mode`, `color_mode`, `color`, `lerp_color`, `blend_mode` |
 | Text | `text`, `text_size`, `text_align`, `text_width`, `text_font` |
 | Images | `load_image`, `image`, `tint`, `no_tint`, `create_graphics`, `get`, `set`, `load_pixels`, `pixels`, `update_pixels`, `save`, `save_gif`, `gif_frames_remaining`, `shader_background` |
 | Transforms | `translate`, `rotate`, `scale`, `push`, `pop`, `reset_matrix` |

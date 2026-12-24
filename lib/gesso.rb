@@ -17,7 +17,18 @@ module Gesso
     TEXT_CACHE_PIXELS = 4_194_304
     # Noise adds the seed to the position, and a Float would round the position away next to a larger seed.
     NOISE_SEEDS = 1 << 32
-    private_constant :Paint, :TEXT_CACHE_PIXELS, :NOISE_SEEDS
+    # Every block mixes a channel of the opaque canvas with the same channel of a color and the opacity of that color.
+    BLEND_MODES = {
+      blend: nil,
+      add: ->(below, above, alpha) { [below + (above * alpha + 127) / 255, 255].min },
+      subtract: ->(below, above, alpha) { [below - (above * alpha + 127) / 255, 0].max },
+      multiply: ->(below, above, alpha) { below - (below * (255 - above) * alpha + 32_512) / 65_025 },
+      screen: ->(below, above, alpha) { below + ((255 - below) * above * alpha + 32_512) / 65_025 },
+      lightest: ->(below, above, alpha) { above > below ? below + ((above - below) * alpha + 127) / 255 : below },
+      darkest: ->(below, above, alpha) { above < below ? below - ((below - above) * alpha + 127) / 255 : below },
+      difference: ->(below, above, alpha) { ((above - below).abs * alpha + below * (255 - alpha) + 127) / 255 }
+    }.freeze
+    private_constant :Paint, :TEXT_CACHE_PIXELS, :NOISE_SEEDS, :BLEND_MODES
 
     attr_reader :canvas, :width, :height, :frame_count, :mouse_x, :mouse_y, :mouse_button, :key
 
@@ -44,6 +55,7 @@ module Gesso
       @stroke_weight = 1
       @stroke_cap = :round
       @stroke_join = :round
+      @blend_mode = :blend
       @text_align = [:left, :top]
       @tint = nil
       @matrix = [1.0, 0.0, 0.0, 1.0, 0.0, 0.0]
@@ -235,6 +247,11 @@ module Gesso
       mode = mode.to_sym
       raise ArgumentError, "stroke join must be :round or :square" unless %i[round square].include?(mode)
       @stroke_join = mode
+    end
+    def blend_mode(mode)
+      mode = mode.to_sym
+      raise ArgumentError, "blend mode must be one of #{BLEND_MODES.keys.map(&:inspect).join(", ")}" unless BLEND_MODES.key?(mode)
+      @blend_mode = mode
     end
     def mouse_pressed? = @pressed
     def key_pressed?(key = nil) = key ? @held_keys.key?(key.is_a?(String) ? key.to_sym : key) : @held_keys.any?
@@ -477,6 +494,8 @@ module Gesso
       value = value.to_s
       scale = @font_size ? @font_size.to_f / font.line_height : 1.0
       if scale == 1.0 && @text_align == [:left, :top] && translation_only?
+        return blit(rendered_text(font, value, scale, color), x + @matrix[4], y + @matrix[5]) if @blend_mode != :blend
+
         font.draw(@canvas, x + @matrix[4], y + @matrix[5], value, color: color)
         return
       end
@@ -646,7 +665,7 @@ module Gesso
 
     def draw_image(source, x, y)
       a, b, c, d, e, f = @matrix
-      return @canvas.blit(source, x + e, y + f, blend: :alpha) if translation_only?
+      return blit(source, x + e, y + f) if translation_only?
 
       determinant = a * d - b * c
       return if determinant.zero?
@@ -670,7 +689,45 @@ module Gesso
           source_x >= 0 && source_x < source_width && source_y >= 0 && source_y < source_height ? pixels[source_y * source_width + source_x] : 0
         end
       end
-      @canvas.blit(Tessel::Image.from_rgba(columns.size, rows.size, sampled.pack("N*")), columns.begin, rows.begin, blend: :alpha)
+      blit(Tessel::Image.from_rgba(columns.size, rows.size, sampled.pack("N*")), columns.begin, rows.begin)
+    end
+
+    def blit(source, x, y)
+      return @canvas.blit(source, x, y, blend: :alpha) if @blend_mode == :blend
+
+      x, y = Integer(x), Integer(y)
+      left, top = [x, 0].max, [y, 0].max
+      width, height = [x + source.width, @width].min - left, [y + source.height, @height].min - top
+      return unless width.positive? && height.positive?
+
+      below = @canvas.crop(left, top, width, height).bytes.unpack("N*")
+      mixed = source.crop(left - x, top - y, width, height).bytes.unpack("N*").zip(below).map { |color, pixel| mix(color, pixel) }
+      @canvas.blit(Tessel::Image.from_rgba(width, height, mixed.pack("N*")), left, top, blend: :copy)
+    end
+
+    # Mixes one color with one pixel of the canvas, both packed as red, green, blue, and alpha.
+    def mix(color, pixel)
+      alpha, below_alpha = color & 255, pixel & 255
+      return pixel if alpha.zero?
+      return color if below_alpha.zero?
+
+      formula = BLEND_MODES[@blend_mode]
+      if below_alpha == 255
+        return formula.call(pixel >> 24, color >> 24, alpha) << 24 | formula.call(pixel >> 16 & 255, color >> 16 & 255, alpha) << 16 |
+            formula.call(pixel >> 8 & 255, color >> 8 & 255, alpha) << 8 | 255
+      end
+
+      # Light adds up on a translucent layer too. The other modes mix only with the share of the pixel that is covered.
+      total = @blend_mode == :add ? [alpha + below_alpha, 255].min : 255 - ((255 - alpha) * (255 - below_alpha) + 127) / 255
+      [24, 16, 8].sum(total) do |shift|
+        above, below = color >> shift & 255, pixel >> shift & 255
+        level = if @blend_mode == :add
+          (above * alpha + below * below_alpha + total / 2) / total
+        else
+          (above * alpha * (255 - below_alpha) + formula.call(below, above, alpha) * below_alpha * 255 + total * 127) / (total * 255)
+        end
+        [level, 255].min << shift
+      end
     end
 
     def polygon(points, close: true)
@@ -701,6 +758,8 @@ module Gesso
     end
 
     def fill_spans(spans)
+      return mix_spans(spans, @fill) if @blend_mode != :blend
+
       blend = @fill.blend
       return if blend == :alpha && blend_spans(spans)
 
@@ -708,8 +767,27 @@ module Gesso
       spans.each { |first, last, row| @canvas.hspan(first, last, row, color, blend: blend) }
     end
 
+    def mix_spans(spans, paint)
+      color = paint.to_bytes.pack("C4").unpack1("N")
+      mixed = Hash.new { |known, pixel| known[pixel] = mix(color, pixel) }
+      replace_pixels(spans) { |pixels| pixels.map { |pixel| mixed[pixel] } }
+    end
+
     # A translucent shape usually covers few distinct colors, so blend each of them once instead of every pixel.
     def blend_spans(spans)
+      replace_pixels(spans) do |pixels|
+        colors = pixels.uniq
+        next if colors.length * 4 > pixels.length
+
+        blended = Tessel::Image.from_rgba(colors.length, 1, colors.pack("N*"))
+        blended.hspan(0, colors.length - 1, 0, @fill, blend: :alpha)
+        results = colors.zip(blended.bytes.unpack("N*")).to_h
+        pixels.map { |pixel| results[pixel] }
+      end
+    end
+
+    # Yields the pixels under the spans and writes back what the block returns. After nil, nothing changes.
+    def replace_pixels(spans)
       spans = spans.map { |first, last, row| [[first, 0].max, [last, @width - 1].min, row] }.select { |first, last, _| first <= last }
       return true if spans.empty?
 
@@ -718,13 +796,8 @@ module Gesso
       region = @canvas.crop(left, top, width, height).bytes
       slices = spans.map { |first, last, row| [((row - top) * width + first - left) * 4, (last - first + 1) * 4] }
       pixels = slices.map { |slice| region.byteslice(*slice) }.join.unpack("N*")
-      colors = pixels.uniq
-      return if colors.length * 4 > pixels.length
-
-      blended = Tessel::Image.from_rgba(colors.length, 1, colors.pack("N*"))
-      blended.hspan(0, colors.length - 1, 0, @fill, blend: :alpha)
-      results = colors.zip(blended.bytes.unpack("N*")).to_h
-      painted = pixels.map { |pixel| results[pixel] }.pack("N*")
+      replacements = yield(pixels) or return
+      painted = replacements.pack("N*")
       result = region.dup
       start = 0
       slices.each do |offset, length|
@@ -750,6 +823,7 @@ module Gesso
       end
       blend = @stroke.blend
       color = @stroke.to_bytes
+      mixed = [] if @blend_mode != :blend
       rows.each do |row, spans|
         left = right = nil
         spans.sort!.each do |span|
@@ -758,14 +832,15 @@ module Gesso
           if left.nil?
             left, right = first, last
           elsif first > right + 1
-            @canvas.hspan(left, right, row, color, blend: blend)
+            mixed ? mixed << [left, right, row] : @canvas.hspan(left, right, row, color, blend: blend)
             left, right = first, last
           elsif last > right
             right = last
           end
         end
-        @canvas.hspan(left, right, row, color, blend: blend)
+        mixed ? mixed << [left, right, row] : @canvas.hspan(left, right, row, color, blend: blend)
       end
+      mix_spans(mixed, @stroke) if mixed
     end
 
     def extend_segment(first, last, radius)
