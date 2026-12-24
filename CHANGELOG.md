@@ -1,5 +1,9 @@
 # Changelog
 
+## [Unreleased]
+
+- Draw opaque rectangles that are not rotated about five times faster, so grids such as a game of life or an image mosaic run smoothly. Outlines count as long as the stroke weight is 1.
+
 ## [0.4.0] - 2026-12-25
 
 - Add `blend_mode` to mix shapes, images, layers, and text with the canvas: `:add` for glowing light, and `:subtract`, `:multiply`, `:screen`, `:lightest`, `:darkest`, and `:difference`.

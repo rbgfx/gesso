@@ -277,7 +277,7 @@ module Gesso
       x, y = x - width / 2.0, y - height / 2.0 if @rect_mode == :center
       right, bottom = x + width, y + height
       radius = [radius, width / 2.0, height / 2.0].min
-      return polygon([[x, y], [right, y], [right, bottom], [x, bottom]]) if radius <= 0
+      return plain_rect(x, y, right, bottom) if radius <= 0
 
       a, b, c, d = @matrix
       count = [(radius * [Math.hypot(a, b), Math.hypot(c, d)].max / 2).ceil, 8].max
@@ -749,6 +749,28 @@ module Gesso
         end
         [level, 255].min << shift
       end
+    end
+
+    # Sketches draw grids of thousands of these, so opaque ones that are not turned skip the steps of a polygon.
+    def plain_rect(x, y, right, bottom)
+      points = [[x, y], [right, y], [right, bottom], [x, bottom]]
+      a, b, c, d, e, f = @matrix
+      opaque = @blend_mode == :blend && (!@fill_enabled || @fill.blend == :copy) && (!@stroke_enabled || @stroke.blend == :copy)
+      thin = !@stroke_enabled || (@stroke_weight <= 1 && @stroke_cap == :round)
+      return polygon(points) unless b.zero? && c.zero? && opaque && thin
+
+      left, right = [a * x + e, a * right + e].minmax
+      top, bottom = [d * y + f, d * bottom + f].minmax
+      if @fill_enabled
+        first, row = (left - 0.5).ceil, (top - 0.5).ceil
+        @canvas.fill_rect(first, row, (right - 0.5).ceil - first, (bottom - 0.5).ceil - row, @fill.to_bytes)
+      end
+      return unless @stroke_enabled
+
+      left, top, right, bottom = left.round, top.round, right.round, bottom.round
+      color = @stroke.to_bytes
+      [top, bottom].each { |row| @canvas.hspan(left, right, row, color) }
+      [left, right].each { |column| @canvas.fill_rect(column, top, 1, bottom - top + 1, color) }
     end
 
     def polygon(points, close: true, holes: [])

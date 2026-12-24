@@ -298,6 +298,24 @@ RSpec.describe Gesso do
     expect { sketch.ellipse_mode(:corner) }.not_to raise_error
   end
 
+  it "draws rectangles like polygons with the same corners" do
+    values = Random.new(3)
+    200.times do
+      left, top, right, bottom = Array.new(4) { values.rand(-60..180) / 4.0 }
+      drawn, expected = Array.new(2) { Gesso::Sketch.new(width: 32, height: 24) }
+      [drawn, expected].each do |sketch|
+        sketch.scale(-1, 0.5) if left > 30
+        sketch.translate(-20.25, 3)
+        sketch.fill(200, 40, 40)
+        sketch.no_stroke if top > 30
+        sketch.no_fill if bottom > 35
+      end
+      drawn.rect(left, top, right - left, bottom - top)
+      expected.quad(left, top, right, top, right, bottom, left, bottom)
+      expect(drawn.canvas.bytes == expected.canvas.bytes).to be(true), "differs for #{[left, top, right, bottom]}"
+    end
+  end
+
   it "rounds the corners of rectangles" do
     sketch = Gesso::Sketch.new(width: 40, height: 30)
     sketch.no_stroke
