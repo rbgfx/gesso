@@ -1,6 +1,6 @@
 # Changelog
 
-## [Unreleased]
+## [0.4.0] - 2026-12-25
 
 - Add `blend_mode` to mix shapes, images, layers, and text with the canvas: `:add` for glowing light, and `:subtract`, `:multiply`, `:screen`, `:lightest`, `:darkest`, and `:difference`.
 - Add `begin_contour` and `end_contour` to cut holes into shapes.
