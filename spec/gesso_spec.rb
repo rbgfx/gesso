@@ -600,6 +600,25 @@ RSpec.describe Gesso do
     expect { sketch.text_align(:middle) }.to raise_error(ArgumentError)
   end
 
+  it "draws sized text again after its value, color, or size changes" do
+    sketch = Gesso::Sketch.new(width: 80, height: 40)
+    value = +"A"
+    draw = lambda do |color, size|
+      sketch.background(0)
+      sketch.text_size(size)
+      sketch.text(value, 2, 2, color: color)
+      sketch.canvas.bytes
+    end
+    first = draw["#ff0000", 24]
+    pictures = [first, draw["#00ff00", 24], draw["#ff0000", 30]]
+    value << "B"
+    pictures << draw["#ff0000", 24]
+    value.chop!
+
+    expect(pictures.uniq.length).to eq(4)
+    expect(draw["#ff0000", 24]).to eq(first)
+  end
+
   it "accepts square stroke caps and joins" do
     sketch = Gesso::Sketch.new
     expect { sketch.stroke_cap(:square) }.not_to raise_error

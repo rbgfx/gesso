@@ -13,7 +13,9 @@ module Gesso
     Paint = Struct.new(:to_bytes) do
       def blend = to_bytes[3] == 255 ? :copy : :alpha
     end
-    private_constant :Paint
+    # Four bytes each, so the images of recent labels take at most 16 MB.
+    TEXT_CACHE_PIXELS = 4_194_304
+    private_constant :Paint, :TEXT_CACHE_PIXELS
 
     attr_reader :canvas, :width, :height, :frame_count, :mouse_x, :mouse_y, :key
 
@@ -54,6 +56,8 @@ module Gesso
       @window_settings = {}
       @title = "gesso"
       @shader_cache = {}
+      @text_images = {}
+      @text_image_pixels = 0
     end
 
     def size(width, height)
@@ -460,8 +464,7 @@ module Gesso
         font.draw(@canvas, x + @matrix[4], y + @matrix[5], value, color: color)
         return
       end
-      image = font.render(value, color: color)
-      image = image.scale_nearest([(image.width * scale).round, 1].max, [(image.height * scale).round, 1].max) if scale != 1.0
+      image = rendered_text(font, value, scale, color)
       draw_x = x - (@text_align[0] == :center ? image.width / 2.0 : @text_align[0] == :right ? image.width : 0)
       draw_y = case @text_align[1]
       when :center then y - image.height / 2.0
@@ -498,6 +501,22 @@ module Gesso
     private
 
     def still? = !@looping && @frame_count.positive? && !@redraw && @ui_events.empty?
+
+    # Labels rarely change between frames, so keep their images. The oldest ones go when they need too much memory.
+    def rendered_text(font, value, scale, color)
+      key = [font, -value, scale, Tessel::Color.pack(color)]
+      @text_images.fetch(key) do
+        image = font.render(value, color: color)
+        image = image.scale_nearest([(image.width * scale).round, 1].max, [(image.height * scale).round, 1].max) if scale != 1.0
+        @text_images[key] = image
+        @text_image_pixels += image.width * image.height
+        while @text_image_pixels > TEXT_CACHE_PIXELS
+          _, oldest = @text_images.shift
+          @text_image_pixels -= oldest.width * oldest.height
+        end
+        image
+      end
+    end
 
     # Twiddle versions without wants_mouse_at? only know the position of the previous frame.
     def over_gui?
@@ -661,7 +680,8 @@ module Gesso
       blend = @fill.blend
       return if blend == :alpha && blend_spans(spans)
 
-      spans.each { |first, last, row| @canvas.hspan(first, last, row, @fill, blend: blend) }
+      color = @fill.to_bytes
+      spans.each { |first, last, row| @canvas.hspan(first, last, row, color, blend: blend) }
     end
 
     # A translucent shape usually covers few distinct colors, so blend each of them once instead of every pixel.
@@ -695,73 +715,87 @@ module Gesso
     end
 
     # Collects the pixels of a whole path first so that a translucent stroke covers each pixel once.
+    # A span is the integer left * width + right, because a sketch of many outlines would allocate millions of arrays.
     def stroke_segments(segments)
+      radius = @stroke_weight / 2.0
+      reaches = brush_reaches(radius)
       rows = Hash.new { |spans, row| spans[row] = [] }
       segments.each do |first, last|
-        segment_rows(first, last).each { |row, span| rows[row] << span }
+        first, last = extend_segment(first, last, radius) if @stroke_cap == :square && first != last
+        trace_segment(rows, reaches, first[0].round, first[1].round, last[0].round, last[1].round)
       end
       blend = @stroke.blend
+      color = @stroke.to_bytes
       rows.each do |row, spans|
-        spans = merge_spans(spans) if blend == :alpha
-        spans.each { |left, right| @canvas.hspan(left, right, row, @stroke, blend: blend) }
-      end
-    end
-
-    def merge_spans(spans)
-      spans.sort.each_with_object([]) do |(left, right), merged|
-        if merged.empty? || left > merged.last[1] + 1
-          merged << [left, right]
-        elsif right > merged.last[1]
-          merged.last[1] = right
+        left = right = nil
+        spans.sort!.each do |span|
+          first = span / @width
+          last = span % @width
+          if left.nil?
+            left, right = first, last
+          elsif first > right + 1
+            @canvas.hspan(left, right, row, color, blend: blend)
+            left, right = first, last
+          elsif last > right
+            right = last
+          end
         end
+        @canvas.hspan(left, right, row, color, blend: blend)
       end
     end
 
-    # Leftmost and rightmost covered pixel for each canvas row of one segment.
-    def segment_rows(first, last)
-      radius = @stroke_weight / 2.0
-      if @stroke_cap == :square && first != last
-        length = Math.hypot(last[0] - first[0], last[1] - first[1])
-        unit = [(last[0] - first[0]) / length, (last[1] - first[1]) / length]
-        first = [first[0] - unit[0] * radius, first[1] - unit[1] * radius]
-        last = [last[0] + unit[0] * radius, last[1] + unit[1] * radius]
-      end
-      brush = brush_rows(radius)
-      rows = {}
-      x, y = first.map(&:round)
-      target_x, target_y = last.map(&:round)
+    def extend_segment(first, last, radius)
+      length = Math.hypot(last[0] - first[0], last[1] - first[1])
+      unit = [(last[0] - first[0]) / length, (last[1] - first[1]) / length]
+      [[first[0] - unit[0] * radius, first[1] - unit[1] * radius], [last[0] + unit[0] * radius, last[1] + unit[1] * radius]]
+    end
+
+    # Walks the pixels of one segment. lefts and rights hold what the brush covers in each row, in walking order.
+    def trace_segment(rows, reaches, x, y, target_x, target_y)
       dx = (target_x - x).abs
       sx = x < target_x ? 1 : -1
       dy = -(target_y - y).abs
       sy = y < target_y ? 1 : -1
       error = dx + dy
       start = x
-      loop do
+      row = y - sy * (reaches.length / 2)
+      lefts = []
+      rights = []
+      step = 0
+      while true
         finished = x == target_x && y == target_y
         twice = 2 * error
         if finished || twice <= dx
-          left, right = start < x ? [start, x] : [x, start]
-          brush.each do |offset, reach|
-            row = y + offset
-            next if row.negative? || row >= @height
-
-            span = (rows[row] ||= [left - reach, right + reach])
-            span[0] = left - reach if left - reach < span[0]
-            span[1] = right + reach if right + reach > span[1]
+          near = start < x ? start : x
+          far = start < x ? x : start
+          index = step
+          reaches.each do |reach|
+            left = near - reach
+            right = far + reach
+            lefts[index] = left if (known = lefts[index]).nil? || left < known
+            rights[index] = right if (known = rights[index]).nil? || right > known
+            index += 1
           end
           break if finished
+
+          step += 1
         end
         if twice >= dy then error += dy; x += sx end
         if twice <= dx then error += dx; y += sy; start = x end
       end
-      rows
+      lefts.each_with_index do |left, index|
+        right = rights[index]
+        rows[row] << (left < 0 ? 0 : left) * @width + (right < @width ? right : @width - 1) if row >= 0 && row < @height && right >= 0 && left < @width
+        row += sy
+      end
     end
 
-    def brush_rows(radius)
-      return [[0, 0]] if @stroke_weight <= 1
+    # How far the brush reaches to both sides in each of its rows.
+    def brush_reaches(radius)
+      return [0] if @stroke_weight <= 1
 
       (-radius.floor..radius.floor).map do |offset|
-        [offset, (@stroke_join == :square ? radius : Math.sqrt([radius * radius - offset**2, 0].max)).floor]
+        (@stroke_join == :square ? radius : Math.sqrt([radius * radius - offset**2, 0].max)).floor
       end
     end
 
