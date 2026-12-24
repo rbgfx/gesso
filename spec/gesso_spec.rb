@@ -1081,6 +1081,15 @@ RSpec.describe Gesso do
       expect([output, success, files, frames.length]).to eq(["", true, %w[a.gif out], 3])
     end
 
+    it "shows the line of the sketch that failed and suggests a name after a typo" do
+      { "noStroke" => "no_stroke", "circle mouseX, 5, 2" => "mouse_x", "circle 1, nil, 2" => nil }.each do |line, suggestion|
+        output, success = gesso("render", "sketch.rb", sketch: "draw do\n  #{line}\nend\n")
+        expect(success).to be(false)
+        expect(output.lines.first).to eq("gesso: sketch.rb:2: #{line}\n")
+        expect(output).to match(/Did you mean\?  #{suggestion}$/) if suggestion
+      end
+    end
+
     it "explains wrong arguments in one line" do
       expect(gesso("--help").first(2)).to match([/\Ausage: gesso render/, true])
       { [] => /\Ausage/, %w[render] => /\Ausage/, %w[run missing.rb] => /\Agesso: no such file: missing.rb/, %w[render a.rb --frames x] => /\Agesso: invalid argument/ }.each do |arguments, message|

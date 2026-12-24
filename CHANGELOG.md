@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- Show the line of the sketch that failed first when `gesso run` or `gesso render` stops with an error.
+- Suggest the right name after a typo in a top-level sketch, also for names from p5.js such as `noStroke` and `mouseX`.
 - Draw opaque rectangles that are not rotated about five times faster, so grids such as a game of life or an image mosaic run smoothly. Outlines count as long as the stroke weight is 1.
 
 ## [0.4.0] - 2026-12-25

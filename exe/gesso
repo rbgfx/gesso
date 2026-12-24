@@ -33,16 +33,26 @@ abort USAGE unless path
 abort "gesso: no such file: #{path}" unless File.file?(path)
 abort "gesso: --frames must be positive" if frames && !frames.positive?
 
-load File.expand_path(path)
-Gesso::Auto.sync!
-sketch = Gesso::Auto.sketch
-if command == "render"
-  output ||= "out"
-  FileUtils.mkdir_p(output)
-  sketch.prepare!
-  frames ||= sketch.gif_frames_remaining || 1
-  frames.times { |index| sketch.frame.write(File.join(output, format("frame_%05d.png", index))) }
-  sketch.close
-else
-  Gesso::Runner::Window.run(sketch, backend: backend, frames: frames, output_dir: output || ".")
+begin
+  load File.expand_path(path)
+  Gesso::Auto.sync!
+  sketch = Gesso::Auto.sketch
+  if command == "render"
+    output ||= "out"
+    FileUtils.mkdir_p(output)
+    sketch.prepare!
+    frames ||= sketch.gif_frames_remaining || 1
+    frames.times { |index| sketch.frame.write(File.join(output, format("frame_%05d.png", index))) }
+    sketch.close
+  else
+    Gesso::Runner::Window.run(sketch, backend: backend, frames: frames, output_dir: output || ".")
+  end
+rescue StandardError => error
+  # The first line of a backtrace is often inside of a drawing method, so point to the sketch as well.
+  folder = File.join(File.dirname(File.expand_path(path)), "")
+  place = error.backtrace_locations&.find do |location|
+    location.absolute_path&.start_with?(folder) && !location.absolute_path.include?("/gems/")
+  end
+  warn "gesso: #{place.path.delete_prefix(folder)}:#{place.lineno}: #{File.readlines(place.absolute_path)[place.lineno - 1].strip}" if place
+  raise
 end

@@ -33,6 +33,9 @@ module Gesso
     def respond_to_missing?(name, include_private = false)
       Gesso::Auto.sketch.respond_to?(name) || super
     end
+
+    # Ruby looks here for the name to suggest after a typo.
+    def methods(*) = super | Sketch.public_instance_methods(false)
   end
 end
 
