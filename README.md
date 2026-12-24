@@ -153,6 +153,37 @@ end
 
 A layer starts with default styles, and `background 0, 0` makes it transparent again. Its transform is not reset between frames. Call `reset_matrix` on the layer to reset it.
 
+`crop` takes a part of a loaded picture, such as one step of an animation from a sprite sheet:
+
+~~~ruby
+Gesso.run(width: 320, height: 200) do
+  sheet = load_image("walk.png")
+
+  draw do
+    background 16, 24, 39
+    step = frame_count / 8 % 4
+    image sheet.crop(step * 16, 0, 16, 16), 100, 60, 64, 64
+  end
+end
+~~~
+
+`text` takes a width as an optional last argument. It breaks the text into lines between the words, and `text_align` then aligns the lines inside this width, which starts at `x`:
+
+~~~ruby
+Gesso.run(width: 320, height: 200) do
+  story = "Once upon a time, a small circle lived in the middle of a very large canvas."
+
+  draw do
+    background 16, 24, 39
+    text_size 16
+    text_align :center
+    text story, 40, 20, 240
+  end
+end
+~~~
+
+`random` takes one or two limits. It also takes an array, from which it picks a value, or a range, as in `random(1..6)`. `random_seed` repeats the same choices.
+
 `blend_mode` chooses how shapes, images, layers, and text mix with what is below them. `:add` adds up the light, so overlapping translucent shapes glow. The other modes are `:subtract`, `:multiply`, `:screen`, `:lightest`, `:darkest`, `:difference`, and the normal `:blend`. The mode stays until you change it, and `background` ignores it:
 
 ~~~ruby

@@ -806,6 +806,35 @@ RSpec.describe Gesso do
     expect { sketch.text_align(:middle) }.to raise_error(ArgumentError)
   end
 
+  it "breaks text into lines of a width and aligns each line" do
+    require "glyphic"
+    size = Glyphic.default.line_height * 2
+    drawn = lambda do |align, *arguments|
+      sketch = Gesso::Sketch.new(width: 200, height: 80)
+      sketch.background(0)
+      sketch.text_size(size)
+      sketch.text_align(align)
+      arguments.each_slice(4) { |text, x, y, width| sketch.text(text, x, y, width) }
+      sketch.canvas.bytes
+    end
+
+    expect(drawn.call(:left, "ONE TWO THREE", 5, 3, 100)).to eq(drawn.call(:left, "ONE TWO", 5, 3, nil, "THREE", 5, 3 + size, nil))
+    expect(drawn.call(:center, "ONE TWO THREE", 10, 3, 100)).to eq(drawn.call(:center, "ONE TWO", 60, 3, nil, "THREE", 60, 3 + size, nil))
+    expect(drawn.call(:right, "ONE TWO THREE", 10, 3, 100)).to eq(drawn.call(:right, "ONE TWO", 110, 3, nil, "THREE", 110, 3 + size, nil))
+    expect(drawn.call(:right, "ONE\nTHREE", 110, 3, nil)).to eq(drawn.call(:right, "ONE", 110, 3, nil, "THREE", 110, 3 + size, nil))
+  end
+
+  it "picks random values from arrays and ranges by the seed" do
+    picks = Array.new(2) do
+      sketch = Gesso::Sketch.new(seed: 4)
+      Array.new(20) { [sketch.random(%w[a b c]), sketch.random(1..6)] }
+    end
+
+    expect(picks[0]).to eq(picks[1])
+    expect(picks[0].map(&:first).uniq).to match_array(%w[a b c])
+    expect(picks[0].map(&:last)).to all(be_an(Integer).and(be_between(1, 6)))
+  end
+
   it "draws sized text again after its value, color, or size changes" do
     sketch = Gesso::Sketch.new(width: 80, height: 40)
     value = +"A"

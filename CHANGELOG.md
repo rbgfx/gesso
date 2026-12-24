@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+- Break long text into lines with an optional width, as in `text story, 40, 20, 240`.
+- Pick a value from an array or a range with `random`, as in `random(%w[#f07850 #50a0f0])` and `random(1..6)`. Both raised an error.
+- Align every line of a text with line breaks after `text_align :center` or `:right`. Only the longest line was in the right place, so sketches with such text look different.
 - Show the line of the sketch that failed first when `gesso run` or `gesso render` stops with an error.
 - Suggest the right name after a typo in a top-level sketch, also for names from p5.js such as `noStroke` and `mouseX`.
 - Draw opaque rectangles that are not rotated about five times faster, so grids such as a game of life or an image mosaic run smoothly. Outlines count as long as the stroke weight is 1.

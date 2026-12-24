@@ -422,6 +422,9 @@ module Gesso
 
     def random_seed(seed) = (@random = Random.new(seed))
     def random(maximum = 1, maximum2 = nil)
+      return maximum.sample(random: @random) if maximum.is_a?(Array)
+      return @random.rand(maximum) if maximum.is_a?(Range)
+
       low, high = maximum2 ? [maximum.to_f, maximum2.to_f] : [0.0, maximum.to_f]
       low < high ? @random.rand(low...high) : low
     end
@@ -509,18 +512,20 @@ module Gesso
       @canvas = Tessel::Image.from_rgba(@width, @height, bytes.pack("C*"))
     end
 
-    def text(value, x, y, color: @fill)
+    # A width breaks the text into lines between its words, and aligns them in a box that starts at x.
+    def text(value, x, y, width = nil, color: @fill)
       require "glyphic"
       font = @font || Glyphic.default
       value = value.to_s
       scale = @font_size ? @font_size.to_f / font.line_height : 1.0
-      if scale == 1.0 && @text_align == [:left, :top] && translation_only?
+      if scale == 1.0 && @text_align == [:left, :top] && translation_only? && width.nil?
         return blit(rendered_text(font, value, scale, color), x + @matrix[4], y + @matrix[5]) if @blend_mode != :blend
 
         font.draw(@canvas, x + @matrix[4], y + @matrix[5], value, color: color)
         return
       end
-      image = rendered_text(font, value, scale, color)
+      image = rendered_text(font, value, scale, color, width && width / scale)
+      x += { center: width / 2.0, right: width }.fetch(@text_align[0], 0) if width
       draw_x = x - (@text_align[0] == :center ? image.width / 2.0 : @text_align[0] == :right ? image.width : 0)
       draw_y = case @text_align[1]
       when :center then y - image.height / 2.0
@@ -566,10 +571,11 @@ module Gesso
     end
 
     # Labels rarely change between frames, so keep their images. The oldest ones go when they need too much memory.
-    def rendered_text(font, value, scale, color)
-      key = [font, -value, scale, Tessel::Color.pack(color)]
+    def rendered_text(font, value, scale, color, width = nil)
+      key = [font, -value, scale, Tessel::Color.pack(color), width, @text_align[0]]
       @text_images.fetch(key) do
-        image = font.render(value, color: color)
+        value = Glyphic::Layout.lines(value, font, width: width, wrap: :word).join("\n") if width
+        image = render_lines(font, value, color)
         image = image.scale_nearest([(image.width * scale).round, 1].max, [(image.height * scale).round, 1].max) if scale != 1.0
         @text_images[key] = image
         @text_image_pixels += image.width * image.height
@@ -578,6 +584,15 @@ module Gesso
           @text_image_pixels -= oldest.width * oldest.height
         end
         image
+      end
+    end
+
+    def render_lines(font, value, color)
+      return font.render(value, color: color) if @text_align[0] == :left || !value.include?("\n")
+
+      width, height = font.measure(value)
+      Tessel::Image.new(width, height).tap do |image|
+        font.draw_text_box(image, x: 0, y: 0, width: width, text: value, color: color, align: @text_align[0], wrap: :word)
       end
     end
 
