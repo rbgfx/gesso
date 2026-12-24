@@ -255,6 +255,16 @@ RSpec.describe Gesso do
     expect(sketch.noise(1.25, 2.5, 3.75)).not_to eq(first)
   end
 
+  it "varies noise between positions for seeds of every size" do
+    levels = [nil, 7, -7, 2**64, 2**2000].map do |seed|
+      sketch = seed ? Gesso::Sketch.new(seed: seed) : Gesso::Sketch.new
+      Array.new(10) { |x| sketch.noise(x) }
+    end
+
+    expect(levels.map { |values| values.uniq.length }).to all(eq(10))
+    expect(levels[1].first).to be_within(1e-9).of(0.28352720936527476)
+  end
+
   it "supports RGB and HSB color ranges" do
     sketch = Gesso::Sketch.new(width: 1, height: 1)
     sketch.color_mode(:hsb, 360, 100, 100)
@@ -514,6 +524,20 @@ RSpec.describe Gesso do
     sketch.triangle(0, 0, 11, 0, 11, 11)
 
     expect(sketch.canvas.bytes.unpack("N*").uniq).to eq([0xff0000ff])
+  end
+
+  it "leaves no gap between the slices of a pie" do
+    [30, 32].each do |radius|
+      sketch = Gesso::Sketch.new(width: 64, height: 64)
+      sketch.no_stroke
+      24.times { |index| sketch.arc(32, 32, radius * 2, radius * 2, sketch.radians(index * 15), sketch.radians(index * 15 + 15), :pie) }
+      whole = Gesso::Sketch.new(width: 64, height: 64)
+      whole.no_stroke
+      whole.circle(32, 32, radius - 2)
+
+      gaps = whole.canvas.bytes.unpack("N*").zip(sketch.canvas.bytes.unpack("N*")).count { |inside, painted| inside != 0 && painted.zero? }
+      expect(gaps).to eq(0)
+    end
   end
 
   it "keeps a large ellipse fill inside its outline" do

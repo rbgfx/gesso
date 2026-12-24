@@ -1,5 +1,10 @@
 # Changelog
 
+## [Unreleased]
+
+- Vary `noise` in sketches without a seed. It returned the same number for every position unless the sketch called `noise_seed` or passed a small `seed`. Pictures of seeds from 4,294,967,296 on change.
+- Fill shapes that share an edge without gaps or doubled pixels in every direction of the edge, as in the slices of a pie.
+
 ## [0.3.0] - 2026-12-24
 
 - Add `full_screen`, `cursor`, and `no_cursor`.

@@ -15,7 +15,9 @@ module Gesso
     end
     # Four bytes each, so the images of recent labels take at most 16 MB.
     TEXT_CACHE_PIXELS = 4_194_304
-    private_constant :Paint, :TEXT_CACHE_PIXELS
+    # Noise adds the seed to the position, and a Float would round the position away next to a larger seed.
+    NOISE_SEEDS = 1 << 32
+    private_constant :Paint, :TEXT_CACHE_PIXELS, :NOISE_SEEDS
 
     attr_reader :canvas, :width, :height, :frame_count, :mouse_x, :mouse_y, :mouse_button, :key
 
@@ -24,7 +26,7 @@ module Gesso
       @height = height
       @canvas = Tessel::Image.new(width, height)
       @random = Random.new(seed)
-      @noise_seed = seed
+      @noise_seed = seed.remainder(NOISE_SEEDS)
       @frame_count = 0
       @mouse_x = @mouse_y = 0
       @pmouse_x = @pmouse_y = 0
@@ -385,7 +387,7 @@ module Gesso
       low, high = maximum2 ? [maximum.to_f, maximum2.to_f] : [0.0, maximum.to_f]
       low < high ? @random.rand(low...high) : low
     end
-    def noise_seed(seed) = (@noise_seed = Integer(seed))
+    def noise_seed(seed) = (@noise_seed = Integer(seed).remainder(NOISE_SEEDS))
     def noise(x, y = 0, z = 0)
       x, y, z = x.to_f, y.to_f, z.to_f
       column, row, layer = x.floor, y.floor, z.floor
@@ -687,8 +689,9 @@ module Gesso
       edges.each do |(x1, y1), (x2, y2)|
         next if y1 == y2
 
-        top, bottom = y1 < y2 ? [y1, y2] : [y2, y1]
-        ([(top - 0.5).ceil, min_y].max..[(bottom - 0.5).ceil - 1, max_y].min).each do |y|
+        # Shapes on both sides of an edge have to round it the same way, so always calculate from its top.
+        x1, y1, x2, y2 = x2, y2, x1, y1 if y1 > y2
+        ([(y1 - 0.5).ceil, min_y].max..[(y2 - 0.5).ceil - 1, max_y].min).each do |y|
           crossings[y - min_y] << x1 + (y + 0.5 - y1) * (x2 - x1) / (y2 - y1)
         end
       end

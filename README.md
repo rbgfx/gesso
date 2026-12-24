@@ -259,6 +259,33 @@ end
 
 Such a file only describes the sketch. Start it with `gesso run sketch.rb`, not with `ruby sketch.rb`.
 
+The drawing methods belong to the top level of the file. Include `Gesso::Auto` to call them in your own classes, and use the constants and functions of Ruby's `Math`:
+
+~~~ruby
+require "gesso/auto"
+
+class Star
+  include Gesso::Auto
+
+  def show(x, y)
+    begin_shape
+    10.times do |index|
+      angle = index * Math::PI / 5
+      radius = index.even? ? 60 : 25
+      vertex x + Math.cos(angle) * radius, y + Math.sin(angle) * radius
+    end
+    end_shape
+  end
+end
+
+size 320, 200
+star = Star.new
+draw do
+  background 16, 24, 39
+  star.show width / 2, height / 2
+end
+~~~
+
 ## Methods
 
 | Purpose | Methods |
@@ -277,6 +304,7 @@ Some of them differ from Processing:
 - `circle` takes the center and a radius, not a diameter.
 - `ellipse` takes the top-left corner of its bounding box. `ellipse_mode :center` selects the center.
 - `push` and `pop` save only the transform, not the styles.
+- `background` replaces the canvas, also with an opacity below 255. To fade the previous frame, draw a `rect` over the canvas with `no_stroke` and `fill 0, 25`.
 - `text` places the top of the first line at `y`. `text_align :left, :baseline` places the baseline there.
 
 ## CLI
