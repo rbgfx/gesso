@@ -176,6 +176,57 @@ RSpec.describe Gesso do
     expect(sketch.key_pressed?).to be(false)
   end
 
+  it "shares the clipboard of the window with a gui panel only if the window and twiddle can" do
+    require "twiddle"
+    window_class = Struct.new(:clipboard_text, :available) do
+      def clipboard_available? = available
+    end
+    context_class = Class.new do
+      class << self
+        attr_accessor :clipboards
+      end
+
+      def frame(events:) = nil
+      def render(canvas) = nil
+    end
+    current = Class.new(context_class) { define_method(:initialize) { |font: nil, clipboard: :own| self.class.clipboards << clipboard } }
+    released = Class.new(context_class) { define_method(:initialize) { |font: nil| self.class.clipboards << :own } }
+    window = window_class.new("shared", true)
+
+    shared = [[current, window], [current, window_class.new("shared", false)], [current, Object.new], [released, window]].map do |context, target|
+      stub_const("Twiddle::Context", context)
+      context.clipboards = []
+      sketch = Gesso::Sketch.new(width: 2, height: 2)
+      sketch.gui {}
+      sketch.apply_window_settings(target)
+      2.times { sketch.frame }
+      context.clipboards
+    end
+    expect(shared).to eq([[window], [:own], [:own], [:own]])
+  end
+
+  it "names the button of the last press or release on the sketch" do
+    sketch = Gesso::Sketch.new(width: 200, height: 100)
+    seen = []
+    sketch.mouse_pressed { seen << sketch.mouse_button }
+    sketch.mouse_released { seen << sketch.mouse_button }
+    sketch.gui { |ui| ui.window("Controls", x: 100, y: 0, width: 80, height: 80) { ui.button("Go") } }
+    send = lambda do |x, **button|
+      %i[mouse_move mouse_press mouse_release].each do |type|
+        sketch.handle(type: type, x: x, y: 40, **button)
+        sketch.frame
+      end
+      sketch.mouse_button
+    end
+
+    expect(sketch.mouse_button).to be_nil
+    expect(send[20, button: 1, button_name: :right]).to eq(:right)
+    expect(send[120, button: 0, button_name: :left]).to eq(:right)
+    expect(send[20, button: 5]).to eq(:right)
+    expect(send[20, button: 3]).to eq(3)
+    expect(seen).to eq([:right, :right, 3, 3])
+  end
+
   it "finishes fractional ellipse strokes after rounding their endpoints" do
     sketch = Gesso::Sketch.new(width: 32, height: 32)
     sketch.circle(16.3, 15.7, 8.2)

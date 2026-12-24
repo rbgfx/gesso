@@ -16,6 +16,8 @@
 - Fill polygons, rounded rectangles, and transformed shapes faster.
 - Add `color` and `lerp_color` to build colors that `fill`, `stroke`, `background`, and `set` accept in any color mode.
 - Add the `:open`, `:chord`, and `:pie` arc modes, and draw arcs whose angles are integers.
+- Copy and paste between the text fields of a `gui` panel and other programs, with a twiddle version newer than 0.2.0 and an rbgl version newer than 1.0.2 on macOS.
+- Add `mouse_button`, which is `:left`, `:middle`, or `:right` with an rbgl version newer than 1.0.2.
 - Add `key_pressed?` to check whether a key is held while drawing.
 - Add the `mouse_wheel` handler, and stop wheel steps on X11 from counting as mouse presses.
 - Draw thick strokes, `noise`, and `shader_background` several times faster.

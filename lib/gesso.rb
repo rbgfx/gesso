@@ -17,7 +17,7 @@ module Gesso
     TEXT_CACHE_PIXELS = 4_194_304
     private_constant :Paint, :TEXT_CACHE_PIXELS
 
-    attr_reader :canvas, :width, :height, :frame_count, :mouse_x, :mouse_y, :key
+    attr_reader :canvas, :width, :height, :frame_count, :mouse_x, :mouse_y, :mouse_button, :key
 
     def initialize(width: 640, height: 480, seed: Random.new_seed)
       @width = width
@@ -121,6 +121,7 @@ module Gesso
     def no_cursor = (@window_settings[:cursor_visible] = false)
 
     def apply_window_settings(window)
+      @window = window
       @window_settings.each do |name, value|
         raise Error, "full_screen, cursor, and no_cursor require an rbgl version newer than 1.0.2" unless window.respond_to?(:"#{name}=")
 
@@ -144,7 +145,7 @@ module Gesso
       if @gui_block
         require "twiddle"
         require "glyphic"
-        @ui ||= Twiddle::Context.new(font: Glyphic.default)
+        @ui ||= Twiddle::Context.new(font: Glyphic.default, **clipboard_option)
         @ui.frame(events: @ui_events) { |context| @gui_block.call(context) }
         @ui.render(@canvas)
         @ui_events.clear
@@ -175,11 +176,13 @@ module Gesso
         return if @gui_pressed
 
         @pressed = true
+        @mouse_button = event[:button_name] || event[:button]
         @handlers[:mouse_pressed].each(&:call)
       when :mouse_release
         return @gui_pressed = false if @gui_pressed
 
         @pressed = false
+        @mouse_button = event[:button_name] || event[:button]
         @handlers[:mouse_released].each(&:call)
       when :scroll then @handlers[:mouse_wheel].each { |handler| handler.call(event[:dy].to_f) } unless over_gui?
       when :key_press
@@ -501,6 +504,13 @@ module Gesso
     private
 
     def still? = !@looping && @frame_count.positive? && !@redraw && @ui_events.empty?
+
+    # Older versions of twiddle and rbgl cannot share the clipboard. Then text stays inside the panel.
+    def clipboard_option
+      return {} unless @window.respond_to?(:clipboard_available?) && @window.clipboard_available?
+
+      Twiddle::Context.instance_method(:initialize).parameters.include?([:key, :clipboard]) ? { clipboard: @window } : {}
+    end
 
     # Labels rarely change between frames, so keep their images. The oldest ones go when they need too much memory.
     def rendered_text(font, value, scale, color)

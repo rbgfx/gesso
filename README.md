@@ -163,6 +163,30 @@ Gesso.run(width: 480, height: 320, runner: :window) do
 end
 ~~~
 
+With a twiddle version newer than 0.2.0, Command or Control with C, X, V, and A works in the text fields of the panel. On macOS, an rbgl version newer than 1.0.2 and a metaco version newer than 0.4.0 share the text with other programs. Otherwise it stays inside the panel.
+
+`mouse_button` is the button of the last press or release on the sketch: `:left`, `:middle`, or `:right`. Here the right button removes dots:
+
+~~~ruby
+Gesso.run(width: 320, height: 200, runner: :window) do
+  dots = []
+  mouse_pressed do
+    if mouse_button == :right
+      dots.reject! { |x, y| dist(x, y, mouse_x, mouse_y) < 12 }
+    else
+      dots << [mouse_x, mouse_y]
+    end
+  end
+
+  draw do
+    background 16, 24, 39
+    dots.each { |x, y| circle x, y, 12 }
+  end
+end
+~~~
+
+With rbgl 1.0.2 and older, `mouse_button` is the number that the system uses for the button.
+
 Call `no_loop` when a sketch draws a still picture. The window stays open, and `redraw` draws one more frame, for example from a `mouse_pressed` handler. `no_loop false` continues the animation. While nothing changes, the window sleeps until the next event, if the rbgl version is newer than 1.0.2 and, on macOS, the metaco version is newer than 0.3.0. This game pauses with P and shows its name in the title bar:
 
 ~~~ruby
@@ -218,7 +242,7 @@ Such a file only describes the sketch. Start it with `gesso run sketch.rb`, not 
 | Purpose | Methods |
 | --- | --- |
 | Sketch | `size`, `title`, `setup`, `draw`, `gui`, `frame_rate`, `frame_count`, `millis`, `no_loop`, `redraw`, `full_screen`, `cursor`, `no_cursor`, `width`, `height` |
-| Input | `mouse_x`, `mouse_y`, `pmouse_x`, `pmouse_y`, `mouse_pressed?`, `key`, `key_pressed?`, and the handlers `mouse_pressed`, `mouse_released`, `mouse_moved`, `mouse_dragged`, `mouse_wheel`, `key_pressed`, `key_released` |
+| Input | `mouse_x`, `mouse_y`, `pmouse_x`, `pmouse_y`, `mouse_pressed?`, `mouse_button`, `key`, `key_pressed?`, and the handlers `mouse_pressed`, `mouse_released`, `mouse_moved`, `mouse_dragged`, `mouse_wheel`, `key_pressed`, `key_released` |
 | Shapes | `point`, `line`, `rect`, `square`, `circle`, `ellipse`, `triangle`, `quad`, `arc`, `bezier`, `begin_shape`, `vertex`, `bezier_vertex`, `curve_vertex`, `end_shape` |
 | Style | `background`, `fill`, `no_fill`, `stroke`, `no_stroke`, `stroke_weight`, `stroke_cap`, `stroke_join`, `rect_mode`, `ellipse_mode`, `color_mode`, `color`, `lerp_color` |
 | Text | `text`, `text_size`, `text_align`, `text_width`, `text_font` |

@@ -19,6 +19,7 @@ module Gesso
     def title: (?String? text) -> String
     def no_loop: (?boolish enabled) -> untyped
     def redraw: () -> untyped
+    def mouse_button: () -> (Symbol | Integer | nil)
     def key_pressed?: (?(Symbol | String) key) -> bool
     def mouse_wheel: () { (Float amount) -> untyped } -> untyped
     def save_gif: (String path, ?frames: Integer, ?fps: Numeric, ?loop: bool | Integer) -> String
