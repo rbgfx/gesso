@@ -861,6 +861,56 @@ RSpec.describe Gesso do
     expect { draw.call { sketch.bezier_vertex(1, 2, 3, 4, 5, 6) } }.to raise_error(RuntimeError, /vertex before/)
   end
 
+  it "cuts holes into shapes" do
+    corners = ->(from, to) { [[from, from], [to, from], [to, to], [from, to]] }
+    draw = lambda do |*holes, close: true, turned: false|
+      sketch = Gesso::Sketch.new(width: 30, height: 30)
+      sketch.background(0)
+      sketch.fill(255, 0, 0)
+      sketch.stroke(0, 0, 255)
+      sketch.translate(1, 0)
+      sketch.begin_shape
+      corners.(2, 26).each { |point| sketch.vertex(*point) }
+      holes.each do |hole|
+        sketch.begin_contour
+        (turned ? hole.reverse : hole).each { |point| sketch.vertex(*point) }
+        sketch.end_contour
+      end
+      sketch.end_shape(close: close)
+      sketch.canvas
+    end
+    holed = draw.(corners.(6, 12), corners.(15, 22))
+    row = (0...30).map { |x| %w[. # o][[[0, 0, 0, 255], [255, 0, 0, 255], [0, 0, 255, 255]].index(holed[x, 9])] }
+
+    expect(row.join).to eq("...o###o.....o#############o..")
+    expect([holed[14, 14], holed[19, 18]]).to eq([[255, 0, 0, 255], [0, 0, 0, 255]])
+    expect(draw.(corners.(6, 12), corners.(15, 22), turned: true).bytes).to eq(holed.bytes)
+    expect(draw.([], [[1, 1], [5, 5]]).bytes).to eq(draw.().bytes)
+
+    open = draw.(corners.(6, 12), close: false)
+    expect([open[3, 9], open[7, 9], open[5, 9]]).to eq([[0, 0, 0, 255], [0, 0, 255, 255], [0, 0, 0, 255]])
+    expect { Gesso::Sketch.new.begin_contour }.to raise_error(RuntimeError, /begin_shape/)
+  end
+
+  it "ends an open contour with the shape and continues the outline after it" do
+    sketch = Gesso::Sketch.new(width: 20, height: 20)
+    sketch.no_stroke
+    sketch.begin_shape
+    sketch.vertex(0, 0)
+    sketch.vertex(20, 0)
+    sketch.begin_contour
+    [[4, 4], [8, 4], [8, 8], [4, 8]].each { |x, y| sketch.vertex(x, y) }
+    sketch.end_contour
+    sketch.vertex(20, 20)
+    sketch.vertex(0, 20)
+    sketch.begin_contour
+    sketch.vertex(12, 14)
+    sketch.bezier_vertex(12, 11, 18, 11, 18, 14)
+    sketch.end_shape
+
+    expect([[5, 5], [15, 13], [15, 15], [2, 18]].map { |x, y| sketch.get(x, y)[3] }).to eq([0, 0, 255, 255])
+  end
+
   it "draws again after no_loop only when asked" do
     sketch = Gesso::Sketch.new(width: 2, height: 2)
     drawn = 0

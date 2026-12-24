@@ -3,6 +3,7 @@
 ## [Unreleased]
 
 - Add `blend_mode` to mix shapes, images, layers, and text with the canvas: `:add` for glowing light, and `:subtract`, `:multiply`, `:screen`, `:lightest`, `:darkest`, and `:difference`.
+- Add `begin_contour` and `end_contour` to cut holes into shapes.
 - Vary `noise` in sketches without a seed. It returned the same number for every position unless the sketch called `noise_seed` or passed a small `seed`. Pictures of seeds from 4,294,967,296 on change.
 - Fill shapes that share an edge without gaps or doubled pixels in every direction of the edge, as in the slices of a pie.
 

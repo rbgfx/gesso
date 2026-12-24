@@ -345,6 +345,27 @@ module Gesso
     def begin_shape
       @shape = []
       @curve = []
+      @holes = []
+      @outline = nil
+    end
+
+    # The vertices until end_contour surround a hole in the shape.
+    def begin_contour
+      raise RuntimeError, "begin_contour requires begin_shape" unless @shape
+
+      end_contour
+      @outline = @shape
+      @shape = []
+      @curve = []
+    end
+
+    def end_contour
+      return unless @outline
+
+      @holes << @shape if @shape.length >= 3
+      @shape = @outline
+      @curve = []
+      @outline = nil
     end
 
     def vertex(x, y)
@@ -369,11 +390,11 @@ module Gesso
     end
 
     def end_shape(close: true)
-      points = @shape
+      end_contour
       if close
-        polygon(points)
+        polygon(@shape, holes: @holes)
       else
-        stroke_path(points.each_cons(2))
+        stroke_path([@shape, *@holes.map { |hole| [*hole, hole.first] }].flat_map { |points| points.each_cons(2).to_a })
       end
       @shape = nil
     end
@@ -730,14 +751,16 @@ module Gesso
       end
     end
 
-    def polygon(points, close: true)
+    def polygon(points, close: true, holes: [])
       return if points.length < 3
-      points = points.map { |point| transform(point) }
+      outlines = [points, *holes].map { |outline| outline.map { |point| transform(point) } }
+      points = outlines.flatten(1)
       min_y = [[points.map(&:last).min.floor, 0].max, @height - 1].min
       max_y = [[points.map(&:last).max.ceil, 0].max, @height - 1].min
-      edges = points.each_cons(2).to_a + [[points[-1], points[0]]]
-      fill_spans(polygon_spans(edges, min_y, max_y)) if @fill_enabled
-      stroke_segments(close ? edges : edges[0...-1]) if @stroke_enabled
+      edges = outlines.map { |outline| outline.each_cons(2).to_a << [outline[-1], outline[0]] }
+      fill_spans(polygon_spans(edges.flatten(1), min_y, max_y)) if @fill_enabled
+      edges[0].pop unless close
+      stroke_segments(edges.flatten(1)) if @stroke_enabled
     end
 
     # Visits only the rows that each edge crosses.

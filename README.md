@@ -109,6 +109,28 @@ begin_shape
 end_shape close: false
 ~~~
 
+Vertices between `begin_contour` and `end_contour` surround a hole. A shape can have several holes, also with curved sides:
+
+~~~ruby
+Gesso.run(width: 320, height: 200) do
+  draw do
+    background 16, 24, 39
+    fill "#f07850"
+    begin_shape
+    [[80, 30], [240, 30], [240, 170], [80, 170]].each { |x, y| vertex x, y }
+    begin_contour
+    [[100, 50], [150, 50], [150, 150], [100, 150]].each { |x, y| vertex x, y }
+    end_contour
+    begin_contour
+    vertex 170, 100
+    bezier_vertex 170, 40, 220, 40, 220, 100
+    bezier_vertex 220, 160, 170, 160, 170, 100
+    end_contour
+    end_shape
+  end
+end
+~~~
+
 `create_graphics` returns a transparent layer with the same drawing methods as the sketch. Its pixels stay until you draw over them, so it suits drawings that are slow to build and trails that must not be cleared. `image` draws a layer or a picture from `load_image`. `tint` multiplies the colors of images, and a second value sets their opacity:
 
 ~~~ruby
@@ -315,7 +337,7 @@ end
 | --- | --- |
 | Sketch | `size`, `title`, `setup`, `draw`, `gui`, `frame_rate`, `frame_count`, `millis`, `no_loop`, `redraw`, `full_screen`, `cursor`, `no_cursor`, `width`, `height` |
 | Input | `mouse_x`, `mouse_y`, `pmouse_x`, `pmouse_y`, `mouse_pressed?`, `mouse_button`, `key`, `key_pressed?`, and the handlers `mouse_pressed`, `mouse_released`, `mouse_moved`, `mouse_dragged`, `mouse_wheel`, `key_pressed`, `key_released` |
-| Shapes | `point`, `line`, `rect`, `square`, `circle`, `ellipse`, `triangle`, `quad`, `arc`, `bezier`, `begin_shape`, `vertex`, `bezier_vertex`, `curve_vertex`, `end_shape` |
+| Shapes | `point`, `line`, `rect`, `square`, `circle`, `ellipse`, `triangle`, `quad`, `arc`, `bezier`, `begin_shape`, `vertex`, `bezier_vertex`, `curve_vertex`, `begin_contour`, `end_contour`, `end_shape` |
 | Style | `background`, `fill`, `no_fill`, `stroke`, `no_stroke`, `stroke_weight`, `stroke_cap`, `stroke_join`, `rect_mode`, `ellipse_mode`, `color_mode`, `color`, `lerp_color`, `blend_mode` |
 | Text | `text`, `text_size`, `text_align`, `text_width`, `text_font` |
 | Images | `load_image`, `image`, `tint`, `no_tint`, `create_graphics`, `get`, `set`, `load_pixels`, `pixels`, `update_pixels`, `save`, `save_gif`, `gif_frames_remaining`, `shader_background` |
