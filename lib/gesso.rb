@@ -66,6 +66,7 @@ module Gesso
       raise ArgumentError, "size must be positive" unless width.positive? && height.positive?
       @width, @height = width, height
       @canvas = Tessel::Image.new(width, height)
+      @pixels = nil
     end
 
     def setup(&block) = (@setup_block = block)
@@ -457,6 +458,16 @@ module Gesso
     end
     def get(x, y) = @canvas[x, y]
     def set(x, y, value) = @canvas[x, y] = value
+
+    # Four values from 0 to 255 for each pixel, row by row: red, green, blue, and alpha.
+    def pixels = @pixels || load_pixels
+    def load_pixels = (@pixels = @canvas.bytes.bytes)
+
+    def update_pixels
+      low, high = pixels.minmax
+      bytes = low < 0 || high > 255 ? pixels.map { |value| value.clamp(0, 255) } : pixels
+      @canvas = Tessel::Image.from_rgba(@width, @height, bytes.pack("C*"))
+    end
 
     def text(value, x, y, color: @fill)
       require "glyphic"

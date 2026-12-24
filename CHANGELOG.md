@@ -4,6 +4,7 @@
 
 - Add `full_screen`, `cursor`, and `no_cursor`.
 - Stop clicks, drags, wheel steps, and typing on a `gui` panel from also reaching the sketch.
+- Add `load_pixels`, `pixels`, and `update_pixels` to read and change every pixel, as in p5.js.
 - Add `create_graphics` to draw on an offscreen layer that `image` accepts.
 - Add `tint` and `no_tint` to color and fade images.
 - Add `title` to name the window.
@@ -21,7 +22,7 @@
 - Add `key_pressed?` to check whether a key is held while drawing.
 - Add the `mouse_wheel` handler, and stop wheel steps on X11 from counting as mouse presses.
 - Draw thick strokes, `noise`, and `shader_background` several times faster.
-- Draw outlines in about 40% less time, and text with a `text_size` or `text_align` that repeats between frames in about 60% less time.
+- Draw outlines in about a third less time, and text with a `text_size` or `text_align` that repeats between frames in about 60% less time.
 - Reset the transform at the start of every frame, as Processing does. Move `translate`, `rotate`, and `scale` calls from `setup` to `draw`, and keep movement in a variable instead of adding it up with `translate`.
 - Apply the current transform to `image` and `text`. Remove offsets that you added to their positions to follow the transform.
 - Report the mouse position of the previous frame from `pmouse_x` and `pmouse_y` while drawing, and update the position on presses and releases.

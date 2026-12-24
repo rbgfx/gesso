@@ -485,6 +485,27 @@ RSpec.describe Gesso do
     expect { sketch.create_graphics(0, 4) }.to raise_error(ArgumentError, "size must be positive")
   end
 
+  it "changes the canvas through pixels" do
+    sketch = Gesso::Sketch.new(width: 2, height: 2)
+    sketch.background("#102030")
+    pixels = sketch.load_pixels
+    expect(pixels).to eq([16, 32, 48, 255] * 4)
+
+    sketch.pixels[4, 4] = [300, -20, 9.7, 255]
+    expect(sketch.get(1, 0)).to eq([16, 32, 48, 255])
+    sketch.update_pixels
+    expect([sketch.get(1, 0), sketch.get(0, 1)]).to eq([[255, 0, 9, 255], [16, 32, 48, 255]])
+
+    sketch.no_stroke
+    sketch.fill("#ffffff")
+    sketch.rect(0, 1, 1, 1)
+    expect(sketch.load_pixels[8, 4]).to eq([255] * 4)
+    sketch.size(3, 1)
+    expect(sketch.pixels.length).to eq(12)
+    sketch.pixels << 0
+    expect { sketch.update_pixels }.to raise_error(ArgumentError, /12/)
+  end
+
   it "leaves no gap between triangles that share an edge" do
     sketch = Gesso::Sketch.new(width: 11, height: 11)
     sketch.no_stroke

@@ -131,6 +131,28 @@ end
 
 A layer starts with default styles, and `background 0, 0` makes it transparent again. Its transform is not reset between frames. Call `reset_matrix` on the layer to reset it.
 
+`pixels` holds the whole canvas as numbers from 0 to 255: red, green, blue, and alpha of the first pixel, then of the next one in the row, as in p5.js. `load_pixels` reads the canvas, and `update_pixels` writes the numbers back. This is faster than calling `get` or `set` for every pixel. Layers have these methods too:
+
+~~~ruby
+Gesso.run(width: 160, height: 120) do
+  draw do
+    load_pixels
+    index = 0
+    height.times do |y|
+      width.times do |x|
+        level = noise(x / 20.0, y / 20.0, frame_count / 30.0) * 255
+        pixels[index] = level
+        pixels[index + 1] = level / 2
+        pixels[index + 2] = 80
+        pixels[index + 3] = 255
+        index += 4
+      end
+    end
+    update_pixels
+  end
+end
+~~~
+
 `full_screen` covers the screen with the window, and `full_screen false` restores it. The sketch keeps its size and proportions: it is scaled to fit and centered on black. `no_cursor` hides the mouse cursor over the window, and `cursor` shows it again. `gesso render` and the browser ignore these settings. They need an rbgl version newer than 1.0.2, and on macOS a metaco version newer than 0.3.0:
 
 ~~~ruby
@@ -246,7 +268,7 @@ Such a file only describes the sketch. Start it with `gesso run sketch.rb`, not 
 | Shapes | `point`, `line`, `rect`, `square`, `circle`, `ellipse`, `triangle`, `quad`, `arc`, `bezier`, `begin_shape`, `vertex`, `bezier_vertex`, `curve_vertex`, `end_shape` |
 | Style | `background`, `fill`, `no_fill`, `stroke`, `no_stroke`, `stroke_weight`, `stroke_cap`, `stroke_join`, `rect_mode`, `ellipse_mode`, `color_mode`, `color`, `lerp_color` |
 | Text | `text`, `text_size`, `text_align`, `text_width`, `text_font` |
-| Images | `load_image`, `image`, `tint`, `no_tint`, `create_graphics`, `get`, `set`, `save`, `save_gif`, `gif_frames_remaining`, `shader_background` |
+| Images | `load_image`, `image`, `tint`, `no_tint`, `create_graphics`, `get`, `set`, `load_pixels`, `pixels`, `update_pixels`, `save`, `save_gif`, `gif_frames_remaining`, `shader_background` |
 | Transforms | `translate`, `rotate`, `scale`, `push`, `pop`, `reset_matrix` |
 | Numbers | `random`, `random_seed`, `noise`, `noise_seed`, `map`, `lerp`, `constrain`, `dist`, `degrees`, `radians` |
 

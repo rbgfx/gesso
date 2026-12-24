@@ -12,6 +12,9 @@ module Gesso
     def tint: (*untyped channels) -> untyped
     def no_tint: () -> untyped
     def image: (untyped source, Numeric x, Numeric y, ?Numeric? width, ?Numeric? height) -> untyped
+    def pixels: () -> Array[Numeric]
+    def load_pixels: () -> Array[Numeric]
+    def update_pixels: () -> untyped
     def create_graphics: (Integer width, Integer height) -> Sketch
     def full_screen: (?boolish enabled) -> untyped
     def cursor: () -> untyped
