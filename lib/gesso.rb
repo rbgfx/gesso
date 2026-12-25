@@ -482,6 +482,25 @@ module Gesso
       @image_mode = mode
     end
 
+    # Shows what the block draws only inside of the rectangle.
+    def clip(x, y, width, height)
+      raise ArgumentError, "clip requires a block" unless block_given?
+
+      a, b, c, d = @matrix.first(4).map { |value| value.abs < 1e-9 }
+      raise ArgumentError, "clip needs a canvas that is not turned or sheared" unless (b && c) || (a && d)
+
+      corners = [transform([x, y]), transform([x + width, y + height])].transpose.map { |values| values.map(&:round).minmax }
+      (left, right), (top, bottom) = corners.zip([@width, @height]).map { |ends, size| ends.map { |value| value.clamp(0, size) } }
+      whole = @canvas
+      @canvas = whole.crop(0, 0, @width, @height)
+      begin
+        yield
+      ensure
+        whole.blit(@canvas, left, top, sx: left, sy: top, w: right - left, h: bottom - top, blend: :copy)
+        @canvas = whole
+      end
+    end
+
     # Returns a transparent layer with the same drawing methods, which image draws.
     def create_graphics(width, height) = Sketch.new(width: 1, height: 1, seed: @noise_seed).tap { |layer| layer.size(width, height) }
 
