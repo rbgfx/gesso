@@ -14,6 +14,8 @@ module Gesso
     def tint: (*untyped channels) -> untyped
     def no_tint: () -> untyped
     def blend_mode: ((Symbol | String) mode) -> untyped
+    def smooth: (?boolish enabled) -> untyped
+    def no_smooth: () -> untyped
     def text: (untyped value, Numeric x, Numeric y, ?Numeric? width, ?color: untyped) -> untyped
     def random: (?Numeric maximum, ?Numeric? maximum2) -> Numeric
               | [T] (Array[T] choices) -> T?

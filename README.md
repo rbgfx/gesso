@@ -82,6 +82,21 @@ Gesso.run(width: 320, height: 200) do
 end
 ~~~
 
+Shapes have hard, stepped edges at first. Call `smooth` in `setup` for soft edges, and before `text_font` for soft letters. Drawing then takes several times as long, so a sketch with hundreds of shapes may need a smaller canvas or `no_smooth` for some of them:
+
+~~~ruby
+Gesso.run(width: 320, height: 200) do
+  setup { smooth }
+
+  draw do
+    background "#101827"
+    stroke_weight 3
+    circle width / 2, height / 2, 60
+    line 20, 180, 300, 150
+  end
+end
+~~~
+
 `key_pressed?` tells whether a key is held, so a figure can move for as long as the key is down. Keys are symbols such as `:left`, `:space`, `:a`, and `:one`. `mouse_pressed?` does the same for the mouse, and `key` is the last key that was pressed or released:
 
 ~~~ruby
@@ -369,7 +384,7 @@ end
 | Sketch | `size`, `title`, `setup`, `draw`, `gui`, `frame_rate`, `frame_count`, `millis`, `no_loop`, `redraw`, `full_screen`, `cursor`, `no_cursor`, `width`, `height` |
 | Input | `mouse_x`, `mouse_y`, `pmouse_x`, `pmouse_y`, `mouse_pressed?`, `mouse_button`, `key`, `key_pressed?`, and the handlers `mouse_pressed`, `mouse_released`, `mouse_moved`, `mouse_dragged`, `mouse_wheel`, `key_pressed`, `key_released` |
 | Shapes | `point`, `line`, `rect`, `square`, `circle`, `ellipse`, `triangle`, `quad`, `arc`, `bezier`, `begin_shape`, `vertex`, `bezier_vertex`, `curve_vertex`, `begin_contour`, `end_contour`, `end_shape` |
-| Style | `background`, `fill`, `no_fill`, `stroke`, `no_stroke`, `stroke_weight`, `stroke_cap`, `stroke_join`, `rect_mode`, `ellipse_mode`, `color_mode`, `color`, `lerp_color`, `blend_mode` |
+| Style | `background`, `fill`, `no_fill`, `stroke`, `no_stroke`, `stroke_weight`, `stroke_cap`, `stroke_join`, `rect_mode`, `ellipse_mode`, `color_mode`, `color`, `lerp_color`, `blend_mode`, `smooth`, `no_smooth` |
 | Text | `text`, `text_size`, `text_align`, `text_width`, `text_font` |
 | Images | `load_image`, `image`, `tint`, `no_tint`, `create_graphics`, `get`, `set`, `load_pixels`, `pixels`, `update_pixels`, `save`, `save_gif`, `gif_frames_remaining`, `shader_background` |
 | Transforms | `translate`, `rotate`, `scale`, `push`, `pop`, `reset_matrix` |
