@@ -10,6 +10,7 @@
 - Suggest the right name after a typo in a top-level sketch, also for names from p5.js such as `noStroke` and `mouseX`.
 - Draw opaque rectangles that are not rotated about five times faster, so grids such as a game of life or an image mosaic run smoothly. Outlines count as long as the stroke weight is 1.
 - Print the version with `gesso --version`.
+- Add `image_mode :center`, which turns an image around its own center, `random_gaussian`, `shear_x`, and `shear_y`.
 
 ## [0.4.0] - 2026-12-25
 

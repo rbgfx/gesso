@@ -146,7 +146,7 @@ Gesso.run(width: 320, height: 200) do
 end
 ~~~
 
-`create_graphics` returns a transparent layer with the same drawing methods as the sketch. Its pixels stay until you draw over them, so it suits drawings that are slow to build and trails that must not be cleared. `image` draws a layer or a picture from `load_image`. `tint` multiplies the colors of images, and a second value sets their opacity:
+`create_graphics` returns a transparent layer with the same drawing methods as the sketch. Its pixels stay until you draw over them, so it suits drawings that are slow to build and trails that must not be cleared. `image` draws a layer or a picture from `load_image`. `image_mode :center` places the middle of an image at the position, so that it turns around its own center after `translate` and `rotate`. `tint` multiplies the colors of images, and a second value sets their opacity:
 
 ~~~ruby
 Gesso.run(width: 320, height: 200) do
@@ -197,7 +197,7 @@ Gesso.run(width: 320, height: 200) do
 end
 ~~~
 
-`random` takes one or two limits. It also takes an array, from which it picks a value, or a range, as in `random(1..6)`. `random_seed` repeats the same choices.
+`random` takes one or two limits. It also takes an array, from which it picks a value, or a range, as in `random(1..6)`. `random_gaussian(mean, deviation)` returns numbers that are mostly close to the mean, for a natural spread such as a crowd or a spray of paint. `random_seed` repeats the same choices.
 
 `blend_mode` chooses how shapes, images, layers, and text mix with what is below them. `:add` adds up the light, so overlapping translucent shapes glow. The other modes are `:subtract`, `:multiply`, `:screen`, `:lightest`, `:darkest`, `:difference`, and the normal `:blend`. The mode stays until you change it, and `background` ignores it:
 
@@ -386,9 +386,9 @@ end
 | Shapes | `point`, `line`, `rect`, `square`, `circle`, `ellipse`, `triangle`, `quad`, `arc`, `bezier`, `begin_shape`, `vertex`, `bezier_vertex`, `curve_vertex`, `begin_contour`, `end_contour`, `end_shape` |
 | Style | `background`, `fill`, `no_fill`, `stroke`, `no_stroke`, `stroke_weight`, `stroke_cap`, `stroke_join`, `rect_mode`, `ellipse_mode`, `color_mode`, `color`, `lerp_color`, `blend_mode`, `smooth`, `no_smooth` |
 | Text | `text`, `text_size`, `text_align`, `text_width`, `text_font` |
-| Images | `load_image`, `image`, `tint`, `no_tint`, `create_graphics`, `get`, `set`, `load_pixels`, `pixels`, `update_pixels`, `save`, `save_gif`, `gif_frames_remaining`, `shader_background` |
-| Transforms | `translate`, `rotate`, `scale`, `push`, `pop`, `reset_matrix` |
-| Numbers | `random`, `random_seed`, `noise`, `noise_seed`, `map`, `lerp`, `constrain`, `dist`, `degrees`, `radians` |
+| Images | `load_image`, `image`, `image_mode`, `tint`, `no_tint`, `create_graphics`, `get`, `set`, `load_pixels`, `pixels`, `update_pixels`, `save`, `save_gif`, `gif_frames_remaining`, `shader_background` |
+| Transforms | `translate`, `rotate`, `scale`, `shear_x`, `shear_y`, `push`, `pop`, `reset_matrix` |
+| Numbers | `random`, `random_gaussian`, `random_seed`, `noise`, `noise_seed`, `map`, `lerp`, `constrain`, `dist`, `degrees`, `radians` |
 
 Some of them differ from Processing:
 

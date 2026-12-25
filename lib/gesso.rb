@@ -52,6 +52,7 @@ module Gesso
       @color_ranges = [255.0, 255.0, 255.0, 255.0]
       @rect_mode = :corner
       @ellipse_mode = :corner
+      @image_mode = :corner
       @fill_enabled = true
       @stroke_enabled = true
       @stroke_weight = 1
@@ -432,6 +433,8 @@ module Gesso
     def translate(x, y) = multiply_matrix([1, 0, 0, 1, x, y])
     def scale(x, y = x) = multiply_matrix([x, 0, 0, y, 0, 0])
     def rotate(angle) = multiply_matrix([Math.cos(angle), Math.sin(angle), -Math.sin(angle), Math.cos(angle), 0, 0])
+    def shear_x(angle) = multiply_matrix([1, 0, Math.tan(angle), 1, 0, 0])
+    def shear_y(angle) = multiply_matrix([1, Math.tan(angle), 0, 1, 0, 0])
 
     def random_seed(seed) = (@random = Random.new(seed))
     def random(maximum = 1, maximum2 = nil)
@@ -440,6 +443,10 @@ module Gesso
 
       low, high = maximum2 ? [maximum.to_f, maximum2.to_f] : [0.0, maximum.to_f]
       low < high ? @random.rand(low...high) : low
+    end
+    # Most values are close to the mean, and two of three are at most one deviation away.
+    def random_gaussian(mean = 0, deviation = 1)
+      mean + deviation * Math.sqrt(-2 * Math.log(1 - @random.rand)) * Math.cos(2 * Math::PI * @random.rand)
     end
     def noise_seed(seed) = (@noise_seed = Integer(seed).remainder(NOISE_SEEDS))
     def noise(x, y = 0, z = 0)
@@ -464,8 +471,15 @@ module Gesso
     def image(source, x, y, width = nil, height = nil)
       source = source.canvas if source.is_a?(Sketch)
       source = source.scale_nearest(width, height) if width && height
+      x, y = x - source.width / 2.0, y - source.height / 2.0 if @image_mode == :center
       source = tinted(source) if @tint && @tint != [255, 255, 255, 255]
       draw_image(source, x, y)
+    end
+
+    def image_mode(mode)
+      mode = mode.to_sym
+      raise ArgumentError, "image mode must be :corner or :center" unless %i[corner center].include?(mode)
+      @image_mode = mode
     end
 
     # Returns a transparent layer with the same drawing methods, which image draws.

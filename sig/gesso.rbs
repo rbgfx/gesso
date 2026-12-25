@@ -21,6 +21,10 @@ module Gesso
               | [T] (Array[T] choices) -> T?
               | (Range[untyped] range) -> Numeric
     def image: (untyped source, Numeric x, Numeric y, ?Numeric? width, ?Numeric? height) -> untyped
+    def image_mode: ((Symbol | String) mode) -> Symbol
+    def shear_x: (Numeric angle) -> untyped
+    def shear_y: (Numeric angle) -> untyped
+    def random_gaussian: (?Numeric mean, ?Numeric deviation) -> Float
     def pixels: () -> Array[Numeric]
     def load_pixels: () -> Array[Numeric]
     def update_pixels: () -> untyped
