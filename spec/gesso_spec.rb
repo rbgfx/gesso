@@ -283,6 +283,55 @@ RSpec.describe Gesso do
     expect { sketch.color_mode(:rgb, Float::INFINITY) }.to raise_error(ArgumentError)
   end
 
+  it "places and turns images around their center" do
+    sketch = Gesso::Sketch.new(width: 9, height: 9)
+    picture = Tessel::Image.from_rgba(4, 2, ([[255, 0, 0, 255]] * 8).flatten.pack("C*"))
+    painted = lambda do
+      9.times.to_a.product(9.times.to_a).select { |x, y| sketch.canvas[x, y] == [255, 0, 0, 255] }.transpose.map(&:minmax)
+    end
+    sketch.background(0)
+    sketch.image_mode(:center)
+    sketch.image(picture, 4, 4)
+    expect(painted.call).to eq([[2, 5], [3, 4]])
+
+    sketch.background(0)
+    sketch.translate(4, 4)
+    sketch.rotate(Math::PI / 2)
+    sketch.image(picture, 0, 0)
+    expect(painted.call).to eq([[3, 4], [2, 5]])
+
+    sketch.background(0)
+    sketch.reset_matrix
+    sketch.image(picture, 4, 4, 2, 4)
+    expect(painted.call).to eq([[3, 4], [2, 5]])
+    expect { sketch.image_mode(:radius) }.to raise_error(ArgumentError, /:corner or :center/)
+  end
+
+  it "shears shapes along one axis" do
+    { shear_x: [[5, 5], [1, 5]], shear_y: [[5, 5], [5, 1]] }.each do |shear, (inside, outside)|
+      sketch = Gesso::Sketch.new(width: 8, height: 8)
+      sketch.background(0)
+      sketch.no_stroke
+      sketch.fill(255)
+      sketch.public_send(shear, Math::PI / 4)
+      sketch.rect(0, 0, *(shear == :shear_x ? [2, 8] : [8, 2]))
+      expect(sketch.canvas[*inside]).to eq([255, 255, 255, 255])
+      expect(sketch.canvas[*outside]).to eq([0, 0, 0, 255])
+    end
+  end
+
+  it "spreads random numbers around a mean" do
+    sketch = Gesso::Sketch.new(seed: 1)
+    values = Array.new(20_000) { sketch.random_gaussian(50, 10) }
+    expect(values.sum / values.size).to be_within(0.5).of(50)
+    expect(values.count { |value| (40..60).cover?(value) }.fdiv(values.size)).to be_within(0.02).of(0.683)
+
+    sketch.random_seed(3)
+    first = sketch.random_gaussian
+    sketch.random_seed(3)
+    expect(sketch.random_gaussian).to eq(first)
+  end
+
   it "supports rectangle and ellipse coordinate modes" do
     sketch = Gesso::Sketch.new(width: 10, height: 10)
     sketch.no_stroke
