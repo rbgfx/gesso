@@ -1,6 +1,6 @@
 # Changelog
 
-## [Unreleased]
+## [0.5.0] - 2026-12-25
 
 - Add `smooth`, which gives shapes and lines soft edges instead of steps, and `no_smooth`. Fonts that `text_font` loads after `smooth` get soft edges too. Sketches without `smooth` look the same.
 - Break long text into lines with an optional width, as in `text story, 40, 20, 240`.
