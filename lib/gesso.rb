@@ -504,7 +504,8 @@ module Gesso
     # Returns a transparent layer with the same drawing methods, which image draws.
     def create_graphics(width, height) = Sketch.new(width: 1, height: 1, seed: @noise_seed).tap { |layer| layer.size(width, height) }
 
-    def load_image(path) = Tessel.read(path)
+    # Phones store many photos sideways.
+    def load_image(path) = Tessel.read(path).then { |image| image.respond_to?(:upright) ? image.upright : image }
     def save(path) = @canvas.write(path)
     def save_gif(path, frames: 120, fps: frame_rate, loop: true)
       raise ArgumentError, "a GIF recording is already active" if @gif_recorder
