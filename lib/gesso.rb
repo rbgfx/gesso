@@ -971,11 +971,19 @@ module Gesso
 
     # Paints between each pair of positions of a line. The covered part of a pixel sets its opacity.
     def paint_lines(lines, paint)
-      rows = Hash.new { |known, row| known[row] = Hash.new(0.0) }
-      lines.each do |line, positions|
-        changes = rows[line / SAMPLES]
+      red, green, blue, = paint.to_bytes
+      colors = Hash.new { |known, opacity| known[opacity] = [red, green, blue, opacity] }
+      mixed = [] if @blend_mode != :blend
+      row = nil
+      # Where the covered part of a row grows or shrinks. One hash serves all rows, because sketches would allocate thousands.
+      changes = Hash.new(0.0)
+      lines.keys.sort!.each do |line|
+        if line / SAMPLES != row
+          paint_row(row, changes, paint.to_bytes[3], colors, mixed) if row
+          row = line / SAMPLES
+        end
         sign = 1
-        positions.each do |x|
+        lines[line].each do |x|
           x = x < 0 ? 0 : (x > @width ? @width : x)
           column = x.to_i
           part = (x - column) * sign
@@ -984,22 +992,23 @@ module Gesso
           sign = -sign
         end
       end
-      red, green, blue, alpha = paint.to_bytes
-      colors = Hash.new { |known, opacity| known[opacity] = [red, green, blue, opacity] }
-      mixed = [] if @blend_mode != :blend
-      rows.each do |row, changes|
-        covered = 0.0
-        first = nil
-        changes.keys.sort!.each do |column|
-          opacity = (covered * alpha / SAMPLES).round
-          if opacity.positive?
-            mixed ? mixed << [first, column - 1, row, opacity] : @canvas.hspan(first, column - 1, row, colors[opacity], blend: opacity == 255 ? :copy : :alpha)
-          end
-          covered += changes[column]
-          first = column
-        end
-      end
+      paint_row(row, changes, paint.to_bytes[3], colors, mixed) if row
       mix_covered(mixed, paint) if mixed
+    end
+
+    # Paints a row, or adds its spans to mixed, and empties the changes.
+    def paint_row(row, changes, alpha, colors, mixed)
+      covered = 0.0
+      first = nil
+      changes.keys.sort!.each do |column|
+        opacity = (covered * alpha / SAMPLES).round
+        if opacity.positive?
+          mixed ? mixed << [first, column - 1, row, opacity] : @canvas.hspan(first, column - 1, row, colors[opacity], blend: opacity == 255 ? :copy : :alpha)
+        end
+        covered += changes[column]
+        first = column
+      end
+      changes.clear
     end
 
     def mix_covered(spans, paint)
