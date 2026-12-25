@@ -10,6 +10,23 @@ RSpec.describe Gesso do
     expect(Gesso::VERSION).not_to be nil
   end
 
+  it "loads a photo upright" do
+    skip "needs Tessel 0.4" unless Tessel::Image.method_defined?(:upright)
+
+    Dir.mktmpdir do |directory|
+      # A red and a blue pixel side by side, which the Exif data turns by 90 degrees.
+      png = Tessel::PNG.encode(Tessel::Image.from_rgba(2, 1, [255, 0, 0, 255, 0, 0, 255, 255].pack("C*")))
+      exif = "MM\0*".b + [8, 1, 0x112, 3, 1, 6, 0].pack("NnnnNnn")
+      chunk = [exif.bytesize].pack("N") + "eXIf" + exif + [Zlib.crc32("eXIf".b + exif)].pack("N")
+      path = File.join(directory, "photo.png")
+      File.binwrite(path, png.byteslice(0, 33) + chunk + png.byteslice(33..))
+
+      photo = nil
+      Gesso.run(width: 1, height: 1) { photo = load_image(path) }
+      expect([photo.width, photo.height, photo[0, 0]]).to eq([1, 2, [255, 0, 0, 255]])
+    end
+  end
+
   it "runs a headless sketch and draws shapes" do
     sketch = Gesso.run(width: 20, height: 20) do
       setup { background 0 }

@@ -1,5 +1,9 @@
 # Changelog
 
+## [Unreleased]
+
+- Turn photos upright in `load_image`, as browsers do. Photos from a phone lay on their side. Reading JPEG files needs Tessel 0.5 or newer.
+
 ## [0.6.0] - 2026-12-25
 
 - Show what a block draws only inside of a rectangle with `clip(x, y, width, height) { ... }`, for example for a split screen.
