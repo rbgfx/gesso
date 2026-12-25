@@ -11,6 +11,9 @@ command = ARGV.shift
 if %w[--help -h].include?(command)
   puts USAGE
   exit
+elsif command == "--version"
+  puts Gesso::VERSION
+  exit
 elsif !%w[render run].include?(command)
   warn USAGE
   exit 1
