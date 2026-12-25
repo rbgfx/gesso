@@ -1,6 +1,6 @@
 # Changelog
 
-## [Unreleased]
+## [0.7.0] - 2026-12-25
 
 - Turn photos upright in `load_image`, as browsers do. Photos from a phone lay on their side. Reading JPEG files needs Tessel 0.5 or newer.
 
