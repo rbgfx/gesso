@@ -11,6 +11,7 @@ module Gesso
     def curve_vertex: (Numeric x, Numeric y) -> untyped
     def begin_contour: () -> untyped
     def end_contour: () -> untyped
+    def clip: [T] (Numeric x, Numeric y, Numeric width, Numeric height) { () -> T } -> T
     def tint: (*untyped channels) -> untyped
     def no_tint: () -> untyped
     def blend_mode: ((Symbol | String) mode) -> untyped

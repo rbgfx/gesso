@@ -541,6 +541,61 @@ RSpec.describe Gesso do
     expect(sketch.canvas[0, 0]).to eq([255, 255, 255, 255])
   end
 
+  it "limits every kind of drawing to the rectangle of clip" do
+    drawings = {
+      background: ->(sketch) { sketch.background(255) },
+      rect: ->(sketch) { sketch.rect(0, 0, 40, 30) },
+      circle: ->(sketch) { sketch.circle(20, 15, 40) },
+      smooth: ->(sketch) { sketch.smooth && sketch.circle(20, 15, 40) },
+      line: ->(sketch) { sketch.stroke_weight(60) && sketch.line(0, 15, 40, 15) },
+      multiply: ->(sketch) { sketch.blend_mode(:multiply) && sketch.rect(0, 0, 40, 30) },
+      image: ->(sketch) { sketch.image(Tessel::Image.new(40, 30, fill: "#ffffff"), 0, 0) },
+      pixels: ->(sketch) { sketch.load_pixels.fill(255) && sketch.update_pixels }
+    }
+    inside = [*0...30].product([*0...40]).map { |y, x| (10...22).cover?(x) && (5...12).cover?(y) }
+    drawings.each do |name, drawing|
+      sketch = Gesso::Sketch.new(width: 40, height: 30)
+      sketch.background("#102030")
+      before = sketch.canvas.bytes.unpack("N*")
+      sketch.fill("#804020")
+      sketch.stroke("#804020")
+      sketch.clip(10, 5, 12, 7) { drawing.call(sketch) }
+
+      expect(sketch.canvas.bytes.unpack("N*").zip(before).map { |now, old| now != old }).to eq(inside), name.to_s
+    end
+  end
+
+  it "nests clips, follows scale and quarter turns, and ends a clip after an error" do
+    sketch = Gesso::Sketch.new(width: 20, height: 20)
+    area = lambda do
+      white = [*0...20].product([*0...20]).select { |y, x| sketch.canvas[x, y] == [255, 255, 255, 255] }
+      sketch.background(0)
+      [*white.map(&:last).minmax, *white.map(&:first).minmax, white.length]
+    end
+    white = -> { sketch.background(255) }
+
+    expect(sketch.clip(2, 2, 10, 10) { sketch.clip(8, 6, 10, 10, &white); :result }).to eq(:result)
+    expect(area.call).to eq([8, 11, 6, 11, 24])
+    sketch.clip(15, 18, -5, 50, &white)
+    expect(area.call).to eq([10, 14, 18, 19, 10])
+    sketch.clip(30, 30, 5, 5, &white)
+    expect(area.call.last).to eq(0)
+
+    sketch.scale(2)
+    sketch.translate(5, 1)
+    sketch.rotate(Math::PI / 2)
+    sketch.clip(0, 0, 3, 2, &white)
+    expect(area.call).to eq([6, 9, 2, 7, 24])
+
+    sketch.rotate(0.3)
+    expect { sketch.clip(0, 0, 3, 2, &white) }.to raise_error(ArgumentError, /not turned or sheared/)
+    expect { sketch.clip(0, 0, 3, 2) }.to raise_error(ArgumentError, /block/)
+    sketch.reset_matrix
+    expect { sketch.clip(0, 0, 3, 2) { raise "stop" } }.to raise_error("stop")
+    white.call
+    expect(area.call.last).to eq(400)
+  end
+
   it "draws layers from create_graphics that keep their own pixels and styles" do
     sketch = Gesso::Sketch.new(width: 8, height: 8)
     sketch.background("#0000ff")

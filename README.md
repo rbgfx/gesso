@@ -182,6 +182,26 @@ Gesso.run(width: 320, height: 200) do
 end
 ~~~
 
+`clip` shows what its block draws only inside of a rectangle, for example for a split screen or a list that scrolls. It limits shapes, images, text, and `background`. Blocks inside each other show only the area that they share:
+
+~~~ruby
+Gesso.run(width: 320, height: 200) do
+  draw do
+    background 16, 24, 39
+    clip 20, 20, 130, 160 do
+      background "#f07850"
+      circle 150, 100, 60
+    end
+    clip 170, 20, 130, 160 do
+      background "#50a0f0"
+      circle 170, 100, 60
+    end
+  end
+end
+~~~
+
+The rectangle follows `translate` and `scale`. In a canvas that is turned by other than quarter turns, `clip` raises an `ArgumentError`.
+
 `text` takes a width as an optional last argument. It breaks the text into lines between the words, and `text_align` then aligns the lines inside this width, which starts at `x`:
 
 ~~~ruby
@@ -384,7 +404,7 @@ end
 | Sketch | `size`, `title`, `setup`, `draw`, `gui`, `frame_rate`, `frame_count`, `millis`, `no_loop`, `redraw`, `full_screen`, `cursor`, `no_cursor`, `width`, `height` |
 | Input | `mouse_x`, `mouse_y`, `pmouse_x`, `pmouse_y`, `mouse_pressed?`, `mouse_button`, `key`, `key_pressed?`, and the handlers `mouse_pressed`, `mouse_released`, `mouse_moved`, `mouse_dragged`, `mouse_wheel`, `key_pressed`, `key_released` |
 | Shapes | `point`, `line`, `rect`, `square`, `circle`, `ellipse`, `triangle`, `quad`, `arc`, `bezier`, `begin_shape`, `vertex`, `bezier_vertex`, `curve_vertex`, `begin_contour`, `end_contour`, `end_shape` |
-| Style | `background`, `fill`, `no_fill`, `stroke`, `no_stroke`, `stroke_weight`, `stroke_cap`, `stroke_join`, `rect_mode`, `ellipse_mode`, `color_mode`, `color`, `lerp_color`, `blend_mode`, `smooth`, `no_smooth` |
+| Style | `background`, `fill`, `no_fill`, `stroke`, `no_stroke`, `stroke_weight`, `stroke_cap`, `stroke_join`, `rect_mode`, `ellipse_mode`, `color_mode`, `color`, `lerp_color`, `blend_mode`, `clip`, `smooth`, `no_smooth` |
 | Text | `text`, `text_size`, `text_align`, `text_width`, `text_font` |
 | Images | `load_image`, `image`, `image_mode`, `tint`, `no_tint`, `create_graphics`, `get`, `set`, `load_pixels`, `pixels`, `update_pixels`, `save`, `save_gif`, `gif_frames_remaining`, `shader_background` |
 | Transforms | `translate`, `rotate`, `scale`, `shear_x`, `shear_y`, `push`, `pop`, `reset_matrix` |
