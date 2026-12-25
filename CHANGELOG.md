@@ -1,6 +1,6 @@
 # Changelog
 
-## [Unreleased]
+## [0.6.0] - 2026-12-25
 
 - Show what a block draws only inside of a rectangle with `clip(x, y, width, height) { ... }`, for example for a split screen.
 
