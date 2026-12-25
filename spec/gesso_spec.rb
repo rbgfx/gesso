@@ -1137,6 +1137,10 @@ RSpec.describe Gesso do
       end
     end
 
+    it "prints its version" do
+      expect(gesso("--version").first(2)).to eq(["#{Gesso::VERSION}\n", true])
+    end
+
     it "passes keyword arguments through the top-level methods" do
       output, success, _files, frame = gesso("render", "sketch.rb", sketch: <<~RUBY)
         size 20, 10
