@@ -513,6 +513,57 @@ RSpec.describe Gesso do
     expect { sketch.create_graphics(0, 4) }.to raise_error(ArgumentError, "size must be positive")
   end
 
+  describe "smooth" do
+    # Returns how many pixels the white shape covers.
+    def area(&block)
+      sketch = Gesso::Sketch.new(width: 60, height: 60)
+      sketch.background(0)
+      sketch.fill(255)
+      sketch.stroke(255)
+      sketch.smooth
+      sketch.instance_eval(&block)
+      sketch.canvas.bytes.bytes.each_slice(4).sum { |red, *| red } / 255.0
+    end
+
+    it "covers the exact area of shapes and lines, also when they are rotated or cut off" do
+      expect(area { no_stroke; circle 30, 30, 20 }).to be_within(12).of(Math::PI * 400)
+      expect(area { no_stroke; circle 0, 0, 20 }).to be_within(4).of(Math::PI * 100)
+      expect(area { no_stroke; rect 10.25, 10.5, 20.5, 10.25 }).to be_within(0.5).of(210.125)
+      expect(area { no_stroke; translate 30, 30; rotate 0.4; rect(-10, -15, 20, 30) }).to be_within(1).of(600)
+      expect(area { stroke_weight 5; line 15, 20, 45, 40 }).to be_within(1).of(Math.hypot(30, 20) * 5 + Math::PI * 6.25)
+      expect(area { stroke_weight 5; stroke_cap :square; line 45, 20, 15, 40 }).to be_within(1).of(Math.hypot(30, 20) * 5 + 25)
+      expect(area { stroke_weight 8; point 30, 30 }).to be_within(1).of(Math::PI * 16)
+      expect(area { no_stroke; circle 200, 30, 20; line(-50, -50, -20, -10) }).to eq(0)
+    end
+
+    it "covers each pixel of a translucent outline once" do
+      expect(area { no_fill; stroke 255, 128; stroke_weight 4; circle 30, 30, 20 }).to be_within(3).of(Math::PI * 160 * 128 / 255)
+    end
+
+    it "keeps straight thin lines sharp and works with the other blend modes and on layers" do
+      draw = lambda do |sketch, smooth|
+        sketch.smooth(smooth)
+        sketch.stroke(255, 0, 0)
+        sketch.rect(10, 10, 20, 20)
+        sketch.line(5, 40, 50, 40)
+      end
+      images = [false, true].map { |smooth| Gesso::Sketch.new(width: 60, height: 60).tap { |sketch| draw.call(sketch, smooth) }.canvas }
+      # The round ends of the line fade out.
+      images.each { |image| [5, 50].each { |x| image[x, 40] = [0, 0, 0, 0] } }
+      expect(images.last.bytes).to eq(images.first.bytes)
+
+      expect(area { blend_mode :add; no_stroke; fill 100; 2.times { circle 30, 30, 20 } }).to be_within(12).of(Math::PI * 400 * 200 / 255)
+      layer = Gesso::Sketch.new.create_graphics(60, 60).tap { |graphics| graphics.smooth; graphics.no_stroke; graphics.fill(200, 100, 50); graphics.circle(30, 30, 20) }
+      pixels = layer.canvas.bytes.bytes.each_slice(4).select { |pixel| pixel[3].positive? }
+      expect(pixels.map { |pixel| pixel.first(3) }.uniq).to eq([[200, 100, 50]])
+      expect(pixels.map(&:last).uniq.length).to be > 10
+    end
+
+    it "goes back to hard edges with no_smooth" do
+      expect(area { no_smooth; no_stroke; circle 30, 30, 20 } % 1).to eq(0)
+    end
+  end
+
   describe "blend_mode" do
     def painted(mode, color, background)
       sketch = Gesso::Sketch.new(width: 12, height: 12)

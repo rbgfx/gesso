@@ -28,7 +28,9 @@ module Gesso
       darkest: ->(below, above, alpha) { above < below ? below - ((below - above) * alpha + 127) / 255 : below },
       difference: ->(below, above, alpha) { ((above - below).abs * alpha + below * (255 - alpha) + 127) / 255 }
     }.freeze
-    private_constant :Paint, :TEXT_CACHE_PIXELS, :NOISE_SEEDS, :BLEND_MODES
+    # Smooth shapes measure how much of a pixel they cover on this number of lines.
+    SAMPLES = 4
+    private_constant :Paint, :TEXT_CACHE_PIXELS, :NOISE_SEEDS, :BLEND_MODES, :SAMPLES
 
     attr_reader :canvas, :width, :height, :frame_count, :mouse_x, :mouse_y, :mouse_button, :key
 
@@ -56,6 +58,7 @@ module Gesso
       @stroke_cap = :round
       @stroke_join = :round
       @blend_mode = :blend
+      @smooth = false
       @text_align = [:left, :top]
       @tint = nil
       @matrix = [1.0, 0.0, 0.0, 1.0, 0.0, 0.0]
@@ -253,6 +256,10 @@ module Gesso
       raise ArgumentError, "blend mode must be one of #{BLEND_MODES.keys.map(&:inspect).join(", ")}" unless BLEND_MODES.key?(mode)
       @blend_mode = mode
     end
+    # Shapes, lines, and fonts loaded by text_font get soft edges.
+    def smooth(enabled = true) = (@smooth = enabled)
+    def no_smooth = smooth(false)
+
     def mouse_pressed? = @pressed
     def key_pressed?(key = nil) = key ? @held_keys.key?(key.is_a?(String) ? key.to_sym : key) : @held_keys.any?
     def pmouse_x = @pmouse_x
@@ -306,6 +313,12 @@ module Gesso
       rx = width / 2.0
       ry = height / 2.0
       return if rx <= 0 || ry <= 0
+      if @smooth
+        a, b, c, d = @matrix
+        # Keeps the edges within an eighth of a pixel of the ellipse.
+        count = [(2 * Math::PI * Math.sqrt([rx * Math.hypot(a, b), ry * Math.hypot(c, d)].max)).ceil, 16].max
+        return polygon(count.times.map { |index| angle = index * 2 * Math::PI / count; [cx + Math.cos(angle) * rx, cy + Math.sin(angle) * ry] })
+      end
       unless @matrix == [1.0, 0.0, 0.0, 1.0, 0.0, 0.0]
         a, b, c, d = @matrix
         count = [(Math::PI * [rx, ry].max * [Math.hypot(a, b), Math.hypot(c, d), 1.0].max).ceil, 16].max
@@ -432,11 +445,11 @@ module Gesso
     def noise(x, y = 0, z = 0)
       x, y, z = x.to_f, y.to_f, z.to_f
       column, row, layer = x.floor, y.floor, z.floor
-      across, down = smooth(x - column), smooth(y - row)
+      across, down = ease(x - column), ease(y - row)
       near = noise_layer(column, row, layer, across, down)
       return near if z == layer
 
-      interpolate(near, noise_layer(column, row, layer + 1, across, down), smooth(z - layer))
+      interpolate(near, noise_layer(column, row, layer + 1, across, down), ease(z - layer))
     end
     def map(value, start1, stop1, start2, stop2) = start2 + (value - start1).to_f / (stop1 - start1) * (stop2 - start2)
     def lerp(start, stop, amount) = start + (stop - start) * amount
@@ -538,7 +551,7 @@ module Gesso
     def text_font(path, size: nil)
       require "glyphic"
       @font_size = size.to_f if size
-      @font = Glyphic.load(path, size: size || 16)
+      @font = Glyphic.load(path, size: size || 16, antialias: @smooth)
     end
     def text_align(horizontal = :left, vertical = :top)
       horizontal = horizontal.to_sym
@@ -633,7 +646,7 @@ module Gesso
       @matrix = [a * oa + c * ob, b * oa + d * ob, a * oc + c * od, b * oc + d * od, a * oe + c * of + e, b * oe + d * of + f]
     end
 
-    def smooth(value) = value * value * (3 - 2 * value)
+    def ease(value) = value * value * (3 - 2 * value)
 
     def interpolate(first, second, amount) = first + (second - first) * amount
 
@@ -776,6 +789,8 @@ module Gesso
 
       left, right = [a * x + e, a * right + e].minmax
       top, bottom = [d * y + f, d * bottom + f].minmax
+      return polygon(points) if @smooth && [left, right, top, bottom].any? { |edge| edge != edge.floor }
+
       if @fill_enabled
         first, row = (left - 0.5).ceil, (top - 0.5).ceil
         @canvas.fill_rect(first, row, (right - 0.5).ceil - first, (bottom - 0.5).ceil - row, @fill.to_bytes)
@@ -795,7 +810,9 @@ module Gesso
       min_y = [[points.map(&:last).min.floor, 0].max, @height - 1].min
       max_y = [[points.map(&:last).max.ceil, 0].max, @height - 1].min
       edges = outlines.map { |outline| outline.each_cons(2).to_a << [outline[-1], outline[0]] }
-      fill_spans(polygon_spans(edges.flatten(1), min_y, max_y)) if @fill_enabled
+      if @fill_enabled
+        @smooth ? fill_smoothly(edges.flatten(1)) : fill_spans(polygon_spans(edges.flatten(1), min_y, max_y))
+      end
       edges[0].pop unless close
       stroke_segments(edges.flatten(1)) if @stroke_enabled
     end
@@ -871,9 +888,137 @@ module Gesso
       stroke_segments(segments.map { |segment| segment.map { |point| transform(point) } }) if @stroke_enabled
     end
 
+    # Collects where the edges cross each sample line. Two crossings in a row enclose a part of the shape.
+    def fill_smoothly(edges)
+      lines = Hash.new { |known, line| known[line] = [] }
+      edges.each do |(x1, y1), (x2, y2)|
+        next if y1 == y2
+
+        x1, y1, x2, y2 = x2, y2, x1, y1 if y1 > y2
+        slope = (x2 - x1) / (y2 - y1).to_f
+        line = sample_line(y1)
+        finish = sample_line(y2)
+        while line < finish
+          lines[line] << x1 + ((line + 0.5) / SAMPLES - y1) * slope
+          line += 1
+        end
+      end
+      lines.each_value(&:sort!)
+      paint_lines(lines, @fill)
+    end
+
+    # The first sample line below a position, within the canvas.
+    def sample_line(y) = (y * SAMPLES - 0.5).ceil.clamp(0, @height * SAMPLES)
+
+    def stroke_smoothly(segments)
+      # An odd weight centers the line on the pixel, so that straight lines stay sharp.
+      shift = @stroke_weight.round.odd? ? 0.5 : 0.0
+      lines = Hash.new { |known, line| known[line] = [] }
+      segments.each do |(x1, y1), (x2, y2)|
+        x1, y1, x2, y2 = x2, y2, x1, y1 if y1 > y2
+        trace_smoothly(lines, x1 + shift, y1 + shift, x2 + shift, y2 + shift, @stroke_weight / 2.0)
+      end
+      lines.transform_values! { |ends| ends.length > 2 ? join_ends(ends) : ends }
+      paint_lines(lines, @stroke)
+    end
+
+    # Adds the left and right end of a thick segment, which goes down, on each sample line.
+    def trace_smoothly(lines, x1, y1, x2, y2, radius)
+      length = Math.hypot(x2 - x1, y2 - y1)
+      across, down = length.zero? ? [1.0, 0.0] : [(x2 - x1) / length, (y2 - y1) / length]
+      if (square = @stroke_cap == :square || @stroke_join == :square)
+        x1, y1, x2, y2 = x1 - across * radius, y1 - down * radius, x2 + across * radius, y2 + down * radius
+      end
+      # A side reaches from the height of one end to that of the other. The tilt moves the left side down and the right side up.
+      tilt = across * radius
+      side = down * radius
+      side_slope = down.zero? ? 0.0 : across / down
+      end_slope = across.zero? ? 0.0 : -down / across
+      reach = square ? tilt.abs : radius
+      line = sample_line(y1 - reach)
+      finish = sample_line(y2 + reach)
+      while line < finish
+        y = (line + 0.5) / SAMPLES
+        above = y - y1
+        below = y - y2
+        lines[line] <<
+          if above >= tilt && below < tilt then x1 - side + (above - tilt) * side_slope
+          else
+            x, distance = above < tilt ? [x1, above] : [x2, below]
+            square ? x + distance * end_slope : x - Math.sqrt([radius * radius - distance * distance, 0.0].max)
+          end <<
+          if above >= -tilt && below < -tilt then x1 + side + (above + tilt) * side_slope
+          else
+            x, distance = above < -tilt ? [x1, above] : [x2, below]
+            square ? x + distance * end_slope : x + Math.sqrt([radius * radius - distance * distance, 0.0].max)
+          end
+        line += 1
+      end
+    end
+
+    # Merges the parts of a line that overlap, so that a translucent stroke covers each pixel once.
+    def join_ends(ends)
+      joined = []
+      ends.each_slice(2).sort.each do |left, right|
+        if joined.empty? || left > joined[-1]
+          joined << left << right
+        elsif right > joined[-1]
+          joined[-1] = right
+        end
+      end
+      joined
+    end
+
+    # Paints between each pair of positions of a line. The covered part of a pixel sets its opacity.
+    def paint_lines(lines, paint)
+      rows = Hash.new { |known, row| known[row] = Hash.new(0.0) }
+      lines.each do |line, positions|
+        changes = rows[line / SAMPLES]
+        sign = 1
+        positions.each do |x|
+          x = x < 0 ? 0 : (x > @width ? @width : x)
+          column = x.to_i
+          part = (x - column) * sign
+          changes[column] += sign - part
+          changes[column + 1] += part
+          sign = -sign
+        end
+      end
+      red, green, blue, alpha = paint.to_bytes
+      colors = Hash.new { |known, opacity| known[opacity] = [red, green, blue, opacity] }
+      mixed = [] if @blend_mode != :blend
+      rows.each do |row, changes|
+        covered = 0.0
+        first = nil
+        changes.keys.sort!.each do |column|
+          opacity = (covered * alpha / SAMPLES).round
+          if opacity.positive?
+            mixed ? mixed << [first, column - 1, row, opacity] : @canvas.hspan(first, column - 1, row, colors[opacity], blend: opacity == 255 ? :copy : :alpha)
+          end
+          covered += changes[column]
+          first = column
+        end
+      end
+      mix_covered(mixed, paint) if mixed
+    end
+
+    def mix_covered(spans, paint)
+      color = paint.to_bytes.pack("C4").unpack1("N") & 0xffffff00
+      replace_pixels(spans) do |pixels|
+        start = 0
+        spans.flat_map do |first, last, _row, opacity|
+          part = pixels[start, last - first + 1]
+          start += part.length
+          part.map { |pixel| mix(color | opacity, pixel) }
+        end
+      end
+    end
+
     # Collects the pixels of a whole path first so that a translucent stroke covers each pixel once.
     # A span is the integer left * width + right, because a sketch of many outlines would allocate millions of arrays.
     def stroke_segments(segments)
+      return stroke_smoothly(segments) if @smooth
+
       radius = @stroke_weight / 2.0
       reaches = brush_reaches(radius)
       rows = Hash.new { |spans, row| spans[row] = [] }

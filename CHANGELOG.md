@@ -2,6 +2,7 @@
 
 ## [Unreleased]
 
+- Add `smooth`, which gives shapes and lines soft edges instead of steps, and `no_smooth`. Fonts that `text_font` loads after `smooth` get soft edges too. Sketches without `smooth` look the same.
 - Break long text into lines with an optional width, as in `text story, 40, 20, 240`.
 - Pick a value from an array or a range with `random`, as in `random(%w[#f07850 #50a0f0])` and `random(1..6)`. Both raised an error.
 - Align every line of a text with line breaks after `text_align :center` or `:right`. Only the longest line was in the right place, so sketches with such text look different.
