@@ -40,6 +40,7 @@ module Gesso
       @canvas = Tessel::Image.new(width, height)
       @random = Random.new(seed)
       @noise_seed = seed.remainder(NOISE_SEEDS)
+      @noise_detail = [1, 0.5]
       @frame_count = 0
       @mouse_x = @mouse_y = 0
       @pmouse_x = @pmouse_y = 0
@@ -411,6 +412,14 @@ module Gesso
       @shape.concat(bezier_points(@shape.last, [control_x1, control_y1], [control_x2, control_y2], [x, y]).drop(1))
     end
 
+    # Its two bezier_vertex controls lie two thirds of the way from each end to the control.
+    def quadratic_vertex(control_x, control_y, x, y)
+      raise RuntimeError, "quadratic_vertex requires a vertex before it" if @shape.empty?
+
+      controls = [@shape.last, [x, y]].map { |end_x, end_y| [end_x + (control_x - end_x) * 2 / 3.0, end_y + (control_y - end_y) * 2 / 3.0] }
+      bezier_vertex(*controls.flatten, x, y)
+    end
+
     # The curve passes through every point except the first and the last, which only set its direction.
     def curve_vertex(x, y)
       @curve = [*@curve.last(3), [x, y]]
@@ -452,6 +461,8 @@ module Gesso
     def translate(x, y) = multiply_matrix([1, 0, 0, 1, x, y])
     def scale(x, y = x) = multiply_matrix([x, 0, 0, y, 0, 0])
     def rotate(angle) = multiply_matrix([Math.cos(angle), Math.sin(angle), -Math.sin(angle), Math.cos(angle), 0, 0])
+    # Moves a point to a * x + c * y + e, b * x + d * y + f, in the order of p5.js and of SVG.
+    def apply_matrix(a, b, c, d, e, f) = multiply_matrix([a, b, c, d, e, f])
     def shear_x(angle) = multiply_matrix([1, 0, Math.tan(angle), 1, 0, 0])
     def shear_y(angle) = multiply_matrix([1, Math.tan(angle), 0, 1, 0, 0])
 
@@ -468,14 +479,20 @@ module Gesso
       mean + deviation * Math.sqrt(-2 * Math.log(1 - @random.rand)) * Math.cos(2 * Math::PI * @random.rand)
     end
     def noise_seed(seed) = (@noise_seed = Integer(seed).remainder(NOISE_SEEDS))
-    def noise(x, y = 0, z = 0)
-      x, y, z = x.to_f, y.to_f, z.to_f
-      column, row, layer = x.floor, y.floor, z.floor
-      across, down = ease(x - column), ease(y - row)
-      near = noise_layer(column, row, layer, across, down)
-      return near if z == layer
+    # Adds finer noise to each value. Every octave has twice the frequency of the one before, and its strength times falloff.
+    def noise_detail(octaves, falloff = 0.5)
+      octaves, falloff = Integer(octaves), Float(falloff)
+      raise ArgumentError, "noise detail needs 1 to 16 octaves and a falloff between 0 and 1" unless octaves.between?(1, 16) && falloff.between?(0, 1)
 
-      interpolate(near, noise_layer(column, row, layer + 1, across, down), ease(z - layer))
+      @noise_detail = [octaves, falloff]
+    end
+
+    def noise(x, y = 0, z = 0)
+      octaves, falloff = @noise_detail
+      return noise_at(x.to_f, y.to_f, z.to_f) if octaves == 1
+
+      strengths = Array.new(octaves) { |octave| falloff**octave }
+      strengths.each_with_index.sum { |strength, octave| strength * noise_at(*[x, y, z].map { |value| value.to_f * 2**octave }) } / strengths.sum
     end
     def map(value, start1, stop1, start2, stop2) = start2 + (value - start1).to_f / (stop1 - start1) * (stop2 - start2)
     def lerp(start, stop, amount) = start + (stop - start) * amount
@@ -536,7 +553,12 @@ module Gesso
     end
 
     # Returns a transparent layer with the same drawing methods, which image draws.
-    def create_graphics(width, height) = Sketch.new(width: 1, height: 1, seed: @noise_seed).tap { |layer| layer.size(width, height) }
+    def create_graphics(width, height)
+      Sketch.new(width: 1, height: 1, seed: @noise_seed).tap do |layer|
+        layer.size(width, height)
+        layer.noise_detail(*@noise_detail)
+      end
+    end
 
     # Phones store many photos sideways.
     def load_image(path) = Tessel.read(path).then { |image| image.respond_to?(:upright) ? image.upright : image }
@@ -726,6 +748,15 @@ module Gesso
     def ease(value) = value * value * (3 - 2 * value)
 
     def interpolate(first, second, amount) = first + (second - first) * amount
+
+    def noise_at(x, y, z)
+      column, row, layer = x.floor, y.floor, z.floor
+      across, down = ease(x - column), ease(y - row)
+      near = noise_layer(column, row, layer, across, down)
+      return near if z == layer
+
+      interpolate(near, noise_layer(column, row, layer + 1, across, down), ease(z - layer))
+    end
 
     def noise_layer(column, row, layer, across, down)
       top = interpolate(noise_value(column, row, layer), noise_value(column + 1, row, layer), across)

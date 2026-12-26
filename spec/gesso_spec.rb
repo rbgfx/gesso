@@ -289,6 +289,26 @@ RSpec.describe Gesso do
     expect(sketch.noise(1.25, 2.5, 3.75)).not_to eq(first)
   end
 
+  it "adds octaves to noise" do
+    sketch = Gesso::Sketch.new(seed: 7)
+    first, second = sketch.noise(1.25, 2.5, 3.75), sketch.noise(2.5, 5, 7.5)
+    sketch.noise_detail(2, 0.25)
+    expect(sketch.noise(1.25, 2.5, 3.75)).to be_within(1e-12).of((first + second * 0.25) / 1.25)
+    expect(sketch.create_graphics(2, 2).noise(1.25, 2.5, 3.75)).to eq(sketch.noise(1.25, 2.5, 3.75))
+    sketch.noise_detail(6)
+    expect(Array.new(500) { |x| sketch.noise(x * 0.13, 4) }).to all(be_between(0, 1))
+    [[0], [17], [3, 1.5], [3, -0.1]].each { |arguments| expect { sketch.noise_detail(*arguments) }.to raise_error(ArgumentError, /1 to 16 octaves/) }
+  end
+
+  it "multiplies the transform with a matrix" do
+    sketch, expected = Array.new(2) { Gesso::Sketch.new(width: 30, height: 30).tap { |canvas| canvas.translate(12, 4) } }
+    sketch.apply_matrix(Math.cos(0.4), Math.sin(0.4), -Math.sin(0.4), Math.cos(0.4), 3, 5)
+    expected.translate(3, 5)
+    expected.rotate(0.4)
+    [sketch, expected].each { |canvas| canvas.rect(0, 0, 10, 8) }
+    expect(sketch.canvas.bytes).to eq(expected.canvas.bytes)
+  end
+
   it "varies noise between positions for seeds of every size" do
     levels = [nil, 7, -7, 2**64, 2**2000].map do |seed|
       sketch = seed ? Gesso::Sketch.new(seed: seed) : Gesso::Sketch.new
@@ -1145,6 +1165,12 @@ RSpec.describe Gesso do
     draw.call { [[2, 2], [5, 30], [20, 8], [35, 30], [38, 2]].each { |point| sketch.curve_vertex(*point) } }
     expect([[5, 30], [20, 8], [35, 30], [2, 2], [38, 2]].map { |x, y| sketch.get(x, y)[0] }).to eq([255, 255, 255, 0, 0])
     expect { draw.call { sketch.bezier_vertex(1, 2, 3, 4, 5, 6) } }.to raise_error(RuntimeError, /vertex before/)
+
+    # A quarter of the way it is at (12.5, 23.75), and halfway at (20, 20).
+    draw.call { sketch.vertex(5, 35); sketch.quadratic_vertex(20, 5, 35, 35) }
+    expect([12, 13].product([23, 24]).map { |x, y| sketch.get(x, y)[0] }).to include(255)
+    expect([[20, 20], [20, 5]].map { |x, y| sketch.get(x, y)[0] }).to eq([255, 0])
+    expect { draw.call { sketch.quadratic_vertex(1, 2, 3, 4) } }.to raise_error(RuntimeError, /quadratic_vertex requires a vertex/)
   end
 
   it "cuts holes into shapes" do
