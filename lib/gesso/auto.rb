@@ -4,9 +4,11 @@ require_relative "../gesso"
 
 module Gesso
   module Auto
+    include Math
+
     @sketch = Sketch.new
     class << self
-      attr_reader :sketch
+      attr_accessor :sketch
 
       def sync!
         target = TOPLEVEL_BINDING.eval("self")

@@ -56,6 +56,15 @@ abort "gesso: no such file: #{path}" unless File.file?(path)
 abort "gesso: --frames must be positive" if frames && !frames.positive?
 abort "gesso: --fps must be positive" if fps && !fps.positive?
 
+# A file can describe its sketch with Gesso.run as well. Then the command draws that sketch, and opens no other window.
+Gesso.singleton_class.prepend(Module.new do
+  def run(width: 640, height: 480, seed: Random.new_seed, runner: :headless, **options, &block)
+    Gesso::Auto.sketch = Gesso::Sketch.new(width: width, height: height, seed: seed).tap { |sketch| sketch.instance_eval(&block) }
+    # The rest of the file may use the picture, for example to save it.
+    runner.to_sym == :headless ? super : Gesso::Auto.sketch
+  end
+end)
+
 begin
   load File.expand_path(path)
   Gesso::Auto.sync!

@@ -453,7 +453,7 @@ end
 
 Such a file only describes the sketch. Start it with `gesso run sketch.rb`, not with `ruby sketch.rb`.
 
-The drawing methods belong to the top level of the file. Include `Gesso::Auto` to call them in your own classes, and use the constants and functions of Ruby's `Math`:
+The drawing methods belong to the top level of the file. Include `Gesso::Auto` to call them in your own classes, and use the constants of Ruby's `Math`. Its functions, such as `sin` and `cos`, need no `Math.` in a sketch:
 
 ~~~ruby
 require "gesso/auto"
@@ -466,7 +466,7 @@ class Star
     10.times do |index|
       angle = index * Math::PI / 5
       radius = index.even? ? 60 : 25
-      vertex x + Math.cos(angle) * radius, y + Math.sin(angle) * radius
+      vertex x + cos(angle) * radius, y + sin(angle) * radius
     end
     end_shape
   end
@@ -511,7 +511,7 @@ gesso render examples/bubbles.rb --frames 120 -o last.png
 gesso render examples/bubbles.rb --frames 3 -o frames
 ~~~
 
-`render` draws without a window. The name after `-o` selects what it writes: an animation for `.gif` and `.apng`, which need the [Flipbook](https://github.com/rbgfx/flipbook) gem, the last frame for `.png` and `.jpg`, or a folder of PNG frames. `--fps 25` sets the speed of an animation.
+The file describes its sketch at its top level or with `Gesso.run`. `render` draws without a window. The name after `-o` selects what it writes: an animation for `.gif` and `.apng`, which need the [Flipbook](https://github.com/rbgfx/flipbook) gem, the last frame for `.png` and `.jpg`, or a folder of PNG frames. `--fps 25` sets the speed of an animation.
 
 Use <code>--backend file</code> for a headless window run. The
 <code>examples/gui_sketch.rb</code> example shows the optional Twiddle panel.

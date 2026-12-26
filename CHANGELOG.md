@@ -4,6 +4,8 @@
 
 - Point to `-o` in `gesso render sketch.rb sketch.gif`. The name was ignored.
 - Draw an edge around letters with `text "SCORE", 10, 10, outline: "#000"`, which keeps them readable on any background.
+- Draw sketches that a file describes with `Gesso.run` in `gesso render` and `gesso run`. The command wrote empty pictures of 640x480 pixels without an error.
+- Call `sin`, `cos`, `atan2`, `sqrt`, and the other functions of `Math` without `Math.` in a sketch.
 - Let `push` take a block, and go back to the old transform after it. The block was ignored, and nothing in it appeared. `create_graphics` passes its layer to a block, too.
 - Set the distance between the lines of a text with `text_leading`. Gesso now needs Glyphic 0.7.0 or newer.
 

@@ -1569,6 +1569,20 @@ RSpec.describe Gesso do
       end
     end
 
+    it "draws the sketch of a file that calls Gesso.run" do
+      %w[headless window].each do |runner|
+        sketch = "Gesso.run(width: 8, height: 4, runner: :#{runner}) { draw { background frame_count * 40 * cos(0) } }"
+        output, success, files, *images = gesso("render", "sketch.rb", "--frames", "2", sketch: sketch)
+        expect([output, success, files]).to eq(["", true, ["out"]])
+        expect(images.map { |image| [image.width, image.height, image[0, 0][0]] }).to eq([[8, 4, 0], [8, 4, 40]])
+      end
+    end
+
+    it "calls the functions of Math at the top level of a file" do
+      _, success, _, image = gesso("render", "sketch.rb", sketch: "size 8, 4\ndraw { background sqrt(1600) }\n")
+      expect([success, image[0, 0][0]]).to eq([true, 40])
+    end
+
     it "writes the kind of file that the output is named after" do
       sketch = "size 8, 4\ndraw { background frame_count * 40 }\n"
       Dir.mktmpdir do |directory|

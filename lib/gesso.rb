@@ -9,6 +9,8 @@ module Gesso
   class Error < StandardError; end
 
   class Sketch
+    include Math # sin, cos, atan2, sqrt, and so on
+
     # Tessel reads a packed color whose first byte is "#" as hexadecimal text, so colors stay unpacked here.
     Paint = Struct.new(:to_bytes) do
       def blend = to_bytes[3] == 255 ? :copy : :alpha
