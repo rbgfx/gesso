@@ -233,6 +233,15 @@ end
 
 The rectangle follows `translate` and `scale`. In a canvas that is turned by other than quarter turns, `clip` raises an `ArgumentError`.
 
+The built-in font has the letters of European languages. `text_font` takes the path of a font file, or with Glyphic 0.7.0 or newer the name of an installed font, for example for Japanese text:
+
+~~~ruby
+setup do
+  smooth
+  text_font "Hiragino Sans", size: 24
+end
+~~~
+
 `text` takes a width as an optional last argument. It breaks the text into lines between the words, and `text_align` then aligns the lines inside this width, which starts at `x`:
 
 ~~~ruby

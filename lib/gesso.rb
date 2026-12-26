@@ -123,6 +123,7 @@ module Gesso
       @window_settings = {}
       @title = "gesso"
       @background = nil
+      @warned_of_characters = false
       @shader_cache = {}
       @mix_tables = {}
       @prepared_images = {}
@@ -710,6 +711,7 @@ module Gesso
       require "glyphic"
       font = @font || Glyphic.default
       value = value.to_s
+      warn_of_missing_characters(font, value) unless value.ascii_only? || @warned_of_characters
       scale = @font_size ? @font_size.to_f / font.line_height : 1.0
       if scale == 1.0 && @text_align == [:left, :top] && translation_only? && width.nil?
         return blit(rendered_text(font, value, scale, color), x + @matrix[4], y + @matrix[5]) if @blend_mode != :blend
@@ -728,6 +730,7 @@ module Gesso
       end
       draw_image(image, draw_x.round, draw_y.round)
     end
+    # Takes the path of a font file, or with Glyphic 0.7.0 or newer the name of an installed font.
     def text_font(path, size: nil)
       require "glyphic"
       @font_size = size.to_f if size
@@ -770,6 +773,17 @@ module Gesso
       return {} unless @window.respond_to?(:clipboard_available?) && @window.clipboard_available?
 
       Twiddle::Context.instance_method(:initialize).parameters.include?([:key, :clipboard]) ? { clipboard: @window } : {}
+    end
+
+    # Warns once, because a sketch draws the same text in every frame.
+    def warn_of_missing_characters(font, value)
+      return if value.each_char.all? { |character| font.glyph?(character) }
+
+      missing = value.unicode_normalize.gsub(/[\p{C}\p{M}\s]/, "").each_char.uniq.reject { |character| font.glyph?(character) }
+      return if missing.empty?
+
+      @warned_of_characters = true
+      warn "Gesso has no letter shapes for #{missing.first(10).join(" ")}; choose a font with these characters with text_font."
     end
 
     # Labels rarely change between frames, so keep their images. The oldest ones go when they need too much memory.

@@ -1023,6 +1023,12 @@ RSpec.describe Gesso do
     expect(sketch.lerp_color("#000000", "#ffffff", 2)).to eq("#ffffffff")
   end
 
+  it "warns once about characters that the font does not have" do
+    sketch = Gesso::Sketch.new(width: 80, height: 20)
+    expect { sketch.text("Tokyo\n2", 0, 0) }.not_to output.to_stderr
+    expect { 2.times { sketch.text("売上 2", 0, 0) } }.to output("Gesso has no letter shapes for 売 上; choose a font with these characters with text_font.\n").to_stderr
+  end
+
   describe "gradients" do
     let(:sketch) { Gesso::Sketch.new(width: 100, height: 20).tap(&:no_stroke) }
     let(:reds) { ->(row) { (0...100).map { |column| sketch.canvas[column, row][0] } } }
