@@ -19,6 +19,7 @@
 - Require rbgl 1.0.1 or newer. Windows did not open with 1.0.0.
 - Require tessel 0.3.0 or newer.
 - Draw shapes in the `smooth` mode in 10 to 25% less time. The result is the same.
+- End without a list of running methods when Ctrl-C stops the command.
 
 ## [0.8.0] - 2026-12-26
 
