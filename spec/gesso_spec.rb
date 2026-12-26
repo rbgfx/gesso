@@ -553,6 +553,25 @@ RSpec.describe Gesso do
     expect(source.bytes).to eq(original)
   end
 
+  it "draws a scaled or tinted image again after it changed" do
+    source = Tessel::Image.new(2, 2, fill: [200, 100, 50, 255])
+    sketch = Gesso::Sketch.new(width: 4, height: 4)
+    drawn = lambda do |*tint, size: nil|
+      sketch.background(0)
+      tint.empty? ? sketch.no_tint : sketch.tint(*tint)
+      sketch.image(source, 0, 0, *size)
+      [sketch.canvas[0, 0], sketch.canvas[3, 3]]
+    end
+
+    2.times { expect(drawn.call(255, 0, 0)).to eq([[200, 0, 0, 255], [0, 0, 0, 255]]) }
+    expect(drawn.call(255, 0, 0, size: [4, 4])).to eq([[200, 0, 0, 255]] * 2)
+    expect(drawn.call(0, 255, 0, size: [4, 4])).to eq([[0, 100, 0, 255]] * 2)
+    2.times { expect(drawn.call(size: [4, 4])).to eq([[200, 100, 50, 255]] * 2) }
+    source[0, 0] = [10, 20, 30, 255]
+    expect(drawn.call(size: [4, 4])).to eq([[10, 20, 30, 255], [200, 100, 50, 255]])
+    expect(drawn.call(255, 0, 0)).to eq([[10, 0, 0, 255], [0, 0, 0, 255]])
+  end
+
   it "tints scaled and rotated images until no_tint, but not text" do
     source = Tessel::Image.new(1, 1, fill: "#ffffff")
     sketch = Gesso::Sketch.new(width: 40, height: 20)
