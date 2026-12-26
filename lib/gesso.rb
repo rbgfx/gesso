@@ -937,43 +937,36 @@ module Gesso
       return mix_spans(spans, @fill) if @blend_mode != :blend
 
       blend = @fill.blend
-      return if blend == :alpha && blend_spans(spans)
+      return blend_spans(spans) if blend == :alpha
 
       color = @fill.to_bytes
-      spans.each { |first, last, row| @canvas.hspan(first, last, row, color, blend: blend) }
+      spans.each { |first, last, row| @canvas.hspan(first, last, row, color) }
     end
 
     def mix_spans(spans, paint)
       color = paint.to_bytes.pack("C4").unpack1("N")
       mixed = Hash.new { |known, pixel| known[pixel] = mix(color, pixel) }
-      replace_pixels(spans) { |pixels| pixels.map { |pixel| mixed[pixel] } }
+      replace_pixels(spans) { |bytes| bytes.unpack("N*").map { |pixel| mixed[pixel] }.pack("N*") }
     end
 
-    # A translucent shape usually covers few distinct colors, so blend each of them once instead of every pixel.
+    # Tessel blends a color over many pixels at once, so all rows of the shape go there as one.
     def blend_spans(spans)
-      replace_pixels(spans) do |pixels|
-        colors = pixels.uniq
-        next if colors.length * 4 > pixels.length
-
-        blended = Tessel::Image.from_rgba(colors.length, 1, colors.pack("N*"))
-        blended.hspan(0, colors.length - 1, 0, @fill, blend: :alpha)
-        results = colors.zip(blended.bytes.unpack("N*")).to_h
-        pixels.map { |pixel| results[pixel] }
+      replace_pixels(spans) do |bytes|
+        width = bytes.bytesize / 4
+        Tessel::Image.from_rgba(width, 1, bytes).hspan(0, width - 1, 0, @fill, blend: :alpha).bytes
       end
     end
 
-    # Yields the pixels under the spans and writes back what the block returns. After nil, nothing changes.
+    # Yields the pixels under the spans and writes back what the block returns.
     def replace_pixels(spans)
       spans = spans.map { |first, last, row| [[first, 0].max, [last, @width - 1].min, row] }.select { |first, last, _| first <= last }
-      return true if spans.empty?
+      return if spans.empty?
 
       left, top, bottom = spans.map(&:first).min, *spans.map(&:last).minmax
       width, height = spans.map { |span| span[1] }.max - left + 1, bottom - top + 1
       region = @canvas.crop(left, top, width, height).bytes
       slices = spans.map { |first, last, row| [((row - top) * width + first - left) * 4, (last - first + 1) * 4] }
-      pixels = slices.map { |slice| region.byteslice(*slice) }.join.unpack("N*")
-      replacements = yield(pixels) or return
-      painted = replacements.pack("N*")
+      painted = yield(slices.map { |slice| region.byteslice(*slice) }.join)
       result = region.dup
       start = 0
       slices.each do |offset, length|
@@ -1112,13 +1105,15 @@ module Gesso
 
     def mix_covered(spans, paint)
       color = paint.to_bytes.pack("C4").unpack1("N") & 0xffffff00
-      replace_pixels(spans) do |pixels|
+      replace_pixels(spans) do |bytes|
+        pixels = bytes.unpack("N*")
         start = 0
-        spans.flat_map do |first, last, _row, opacity|
+        mixed = spans.flat_map do |first, last, _row, opacity|
           part = pixels[start, last - first + 1]
           start += part.length
           part.map { |pixel| mix(color | opacity, pixel) }
         end
+        mixed.pack("N*")
       end
     end
 
