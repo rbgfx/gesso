@@ -8,6 +8,8 @@
 - Keep scaled and tinted images between draws. A frame that draws one tinted sprite 60 times takes about an eighth of the time with YJIT.
 - Draw large translucent shapes faster. Over a photo, they take less than half the time. With a `blend_mode` such as `:add`, they take a fifth to a third of it.
 - Add `noise_detail`, which adds finer noise for terrain and clouds, `quadratic_vertex` for curved sides with one control point, and `apply_matrix`.
+- Draw a part for every few vertices with `begin_shape :triangle_strip` and six other kinds. Each part can have its own color.
+- Make parts of a layer transparent again with `blend_mode :remove`.
 - Name the valid values when an option has an unknown one.
 - Require rbgl 1.0.1 or newer. Windows did not open with 1.0.0.
 

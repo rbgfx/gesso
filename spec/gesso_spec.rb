@@ -765,6 +765,22 @@ RSpec.describe Gesso do
       )
     end
 
+    it "takes opacity away and keeps the color with :remove" do
+      [[4, 4], [40, 30]].each do |size|
+        layer = Gesso::Sketch.new(width: size.first, height: size.last)
+        layer.background(200, 100, 50)
+        layer.no_stroke
+        layer.blend_mode(:remove)
+        layer.fill(9, 9, 9, 55)
+        layer.rect(0, 0, size.first, 2)
+        expect(layer.canvas[1, 1]).to eq([200, 100, 50, 200])
+        layer.fill(9)
+        layer.rect(0, 0, size.first, 1)
+        layer.image(Tessel::Image.from_rgba(1, 1, [1, 2, 3, 255].pack("C4")), 2, 1)
+        expect([layer.canvas[1, 0], layer.canvas[1, 1], layer.canvas[2, 1], layer.canvas[1, 3]]).to eq([[0, 0, 0, 0], [200, 100, 50, 200], [0, 0, 0, 0], [200, 100, 50, 255]])
+      end
+    end
+
     it "mixes large shapes like single pixels" do
       noise = Random.new(3).bytes(30 * 20 * 4)
       [false, true].each do |translucent|
@@ -1223,6 +1239,54 @@ RSpec.describe Gesso do
     open = draw.(corners.(6, 12), close: false)
     expect([open[3, 9], open[7, 9], open[5, 9]]).to eq([[0, 0, 0, 255], [0, 0, 255, 255], [0, 0, 0, 255]])
     expect { Gesso::Sketch.new.begin_contour }.to raise_error(RuntimeError, /begin_shape/)
+  end
+
+  it "draws a part of a shape for every few vertices, each with its own color" do
+    places = [[2, 2], [2, 26], [14, 3], [15, 25], [27, 2], [28, 27], [38, 4]]
+    parts = {
+      points: places.map { |place| [place] },
+      lines: places.each_slice(2).first(3),
+      triangles: places.each_slice(3).first(2),
+      triangle_strip: places.each_cons(3),
+      triangle_fan: places.drop(1).each_cons(2).map { |pair| [places.first, *pair] },
+      quads: [places.first(4)],
+      quad_strip: [[0, 1, 3, 2], [2, 3, 5, 4]].map { |indices| places.values_at(*indices) }
+    }
+    paint = ->(sketch, place) { [:fill, :stroke].each { |name| sketch.public_send(name, 60 + places.index(place) * 30, 90, 200) } }
+    parts.each do |kind, expected|
+      shape, single = Array.new(2) { Gesso::Sketch.new(width: 40, height: 30) }
+      shape.begin_shape(kind)
+      places.each do |place|
+        paint.(shape, place)
+        shape.vertex(*place)
+      end
+      shape.end_shape
+      expected.each do |part|
+        paint.(single, part.max_by { |place| places.index(place) })
+        case part.length
+        when 1 then single.point(*part[0])
+        when 2 then single.line(*part.flatten)
+        when 3 then single.triangle(*part.flatten)
+        else single.quad(*part.flatten)
+        end
+      end
+      expect(shape.canvas.bytes == single.canvas.bytes).to be(true), kind.inspect
+    end
+  end
+
+  it "rejects unknown kinds of shapes, and curves and holes inside them" do
+    sketch = Gesso::Sketch.new(width: 20, height: 20)
+    expect { sketch.begin_shape(:strip) }.to raise_error(ArgumentError, /:points, :lines, :triangles/)
+    sketch.begin_shape(:triangles)
+    sketch.vertex(1, 1)
+    expect { sketch.begin_contour }.to raise_error(RuntimeError, "begin_contour requires begin_shape without a kind")
+    expect { sketch.curve_vertex(1, 1) }.to raise_error(RuntimeError, /without a kind/)
+    expect { sketch.bezier_vertex(1, 1, 2, 2, 3, 3) }.to raise_error(RuntimeError, /without a kind/)
+    sketch.end_shape
+    sketch.begin_shape
+    [[0, 0], [20, 0], [20, 20]].each { |x, y| sketch.vertex(x, y) }
+    sketch.end_shape
+    expect(sketch.canvas[15, 5]).to eq([255, 255, 255, 255])
   end
 
   it "ends an open contour with the shape and continues the outline after it" do

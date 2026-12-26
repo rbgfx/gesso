@@ -233,9 +233,25 @@ Gesso.run(width: 320, height: 200) do
 end
 ~~~
 
+`begin_shape` with a kind draws a part for every few vertices. The kinds are `:points`, `:lines`, `:triangles`, `:triangle_strip`, `:triangle_fan`, `:quads`, and `:quad_strip`. Each part takes the colors that are set at its last vertex:
+
+~~~ruby
+Gesso.run(width: 320, height: 200) do
+  draw do
+    background 16, 24, 39
+    begin_shape :triangle_strip
+    15.times do |index|
+      fill 240, 120 + index * 9, 80
+      vertex 20 + index * 20, index.even? ? 140 : 60
+    end
+    end_shape
+  end
+end
+~~~
+
 `random` takes one or two limits. It also takes an array, from which it picks a value, or a range, as in `random(1..6)`. `random_gaussian(mean, deviation)` returns numbers that are mostly close to the mean, for a natural spread such as a crowd or a spray of paint. `random_seed` repeats the same choices.
 
-`blend_mode` chooses how shapes, images, layers, and text mix with what is below them. `:add` adds up the light, so overlapping translucent shapes glow. The other modes are `:subtract`, `:multiply`, `:screen`, `:lightest`, `:darkest`, `:difference`, and the normal `:blend`. The mode stays until you change it, and `background` ignores it:
+`blend_mode` chooses how shapes, images, layers, and text mix with what is below them. `:add` adds up the light, so overlapping translucent shapes glow. The other modes are `:subtract`, `:multiply`, `:screen`, `:lightest`, `:darkest`, `:difference`, and the normal `:blend`. `:remove` makes the pixels below transparent instead, for example to cut a view into a layer of fog. The mode stays until you change it, and `background` ignores it:
 
 ~~~ruby
 Gesso.run(width: 320, height: 200) do
