@@ -477,7 +477,11 @@ module Gesso
     def reset_matrix = (@matrix = [1.0, 0.0, 0.0, 1.0, 0.0, 0.0])
     def translate(x, y) = multiply_matrix([1, 0, 0, 1, x, y])
     def scale(x, y = x) = multiply_matrix([x, 0, 0, y, 0, 0])
-    def rotate(angle) = multiply_matrix([Math.cos(angle), Math.sin(angle), -Math.sin(angle), Math.cos(angle), 0, 0])
+    def rotate(angle)
+      # The cosine of half of PI is 6e-17 in place of 0, which would make the pixels of a quarter turn uneven.
+      cosine, sine = [Math.cos(angle), Math.sin(angle)].map { |value| value.abs < 1e-15 ? 0.0 : value }
+      multiply_matrix([cosine, sine, -sine, cosine, 0, 0])
+    end
     # Moves a point to a * x + c * y + e, b * x + d * y + f, in the order of p5.js and of SVG.
     def apply_matrix(a, b, c, d, e, f) = multiply_matrix([a, b, c, d, e, f])
     def shear_x(angle) = multiply_matrix([1, 0, Math.tan(angle), 1, 0, 0])
@@ -875,17 +879,40 @@ module Gesso
 
       source_width, source_height = source.width, source.height
       pixels = source.bytes.unpack("N*")
-      offsets = columns.map { |column| dx = column + 0.5 - e; [d * dx, b * dx] }
-      sampled = rows.flat_map do |row|
-        dy = row + 0.5 - f
-        across, down = c * dy, a * dy
-        offsets.map do |right, below|
-          source_x = ((right - across) / determinant - x).floor
-          source_y = ((down - below) / determinant - y).floor
-          source_x >= 0 && source_x < source_width && source_y >= 0 && source_y < source_height ? pixels[source_y * source_width + source_x] : 0
+      determinant = determinant.to_f
+      count = columns.size
+      # The place in the image for each column, without the part that depends on the row. Dividing last keeps
+      # enlarged pixels even, because their edges can lie exactly on the center of a pixel.
+      along_x, along_y = [d, -b].map { |factor| columns.map { |column| factor * (column + 0.5 - e) / determinant } }
+      sampled = Array.new(count * rows.size, 0)
+      rows.each_with_index do |row, index|
+        shift_x, shift_y = [[-c, x], [a, y]].map { |factor, edge| factor * (row + 0.5 - f) / determinant - edge }
+        inside = ->(place) { (along_x[place] + shift_x).floor.between?(0, source_width - 1) && (along_y[place] + shift_y).floor.between?(0, source_height - 1) }
+        # A row crosses the image in one piece, so only its ends need to be compared with the edges.
+        place, last = row_within([d / determinant, -shift_x, source_width], [-b / determinant, -shift_y, source_height], e - 0.5 - columns.begin, count)
+        place += 1 while place <= last && !inside.call(place)
+        last -= 1 while place <= last && !inside.call(last)
+        start = index * count
+        while place <= last
+          sampled[start + place] = pixels[(along_y[place] + shift_y).to_i * source_width + (along_x[place] + shift_x).to_i]
+          place += 1
         end
       end
       blit(Tessel::Image.from_rgba(columns.size, rows.size, sampled.pack("N*")), columns.begin, rows.begin)
+    end
+
+    # The first and last place of a row that can lie within the image. Each limit is a factor of the distance
+    # from the origin, the product at one edge, and what the opposite edge adds to it.
+    def row_within(*limits, origin, count)
+      low, high = -Float::INFINITY, Float::INFINITY
+      limits.each do |factor, edge, size|
+        next if factor.zero?
+
+        near, far = [edge / factor, (edge + size) / factor].minmax
+        low = near if near > low
+        high = far if far < high
+      end
+      [(low + origin).floor.clamp(0, count), (high + origin).ceil.clamp(-1, count - 1)]
     end
 
     def blit(source, x, y)

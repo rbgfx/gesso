@@ -337,6 +337,24 @@ RSpec.describe Gesso do
     expect { sketch.color_mode(:rgb, Float::INFINITY) }.to raise_error(ArgumentError)
   end
 
+  it "enlarges the pixels of an image evenly, also after quarter turns" do
+    image = Tessel::Image.from_rgba(8, 8, Array.new(64) { |index| [index % 8 + 1, index / 8 + 1, 0, 255] }.flatten.pack("C*"))
+    4.times do |quarters|
+      sketch = Gesso::Sketch.new(width: 20, height: 20)
+      sketch.translate(10, 10)
+      sketch.rotate(Math::PI / 2 * quarters)
+      sketch.scale(1.5)
+      sketch.image(image, -4, -4)
+      rows = Array.new(12) { |y| Array.new(12) { |x| sketch.canvas[x + 4, y + 4].first(2) } }
+      # Each pixel takes one place or two in turn, so all pairs of neighbors fill three.
+      [rows, rows.transpose].each do |lines|
+        widths = lines.map { |line| line.chunk_while { |left, right| left == right }.map(&:length) }
+        expect(widths.uniq).to eq([widths.first])
+        expect(widths.first.each_cons(2).map(&:sum).uniq).to eq([3])
+      end
+    end
+  end
+
   it "places and turns images around their center" do
     sketch = Gesso::Sketch.new(width: 9, height: 9)
     picture = Tessel::Image.from_rgba(4, 2, ([[255, 0, 0, 255]] * 8).flatten.pack("C*"))
