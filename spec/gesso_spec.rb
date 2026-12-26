@@ -1583,6 +1583,11 @@ RSpec.describe Gesso do
       expect([success, image[0, 0][0]]).to eq([true, 40])
     end
 
+    it "writes the last frame to the standard output" do
+      output, success, files = gesso("render", "sketch.rb", "--frames", "3", "-o", "-", sketch: "size 8, 4\ndraw { background frame_count * 40 }\n")
+      expect([success, files, Tessel::PNG.decode(output.b)[0, 0][0]]).to eq([true, [], 80])
+    end
+
     it "writes the kind of file that the output is named after" do
       sketch = "size 8, 4\ndraw { background frame_count * 40 }\n"
       Dir.mktmpdir do |directory|

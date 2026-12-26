@@ -511,7 +511,7 @@ gesso render examples/bubbles.rb --frames 120 -o last.png
 gesso render examples/bubbles.rb --frames 3 -o frames
 ~~~
 
-The file describes its sketch at its top level or with `Gesso.run`. `render` draws without a window. The name after `-o` selects what it writes: an animation for `.gif` and `.apng`, which need the [Flipbook](https://github.com/rbgfx/flipbook) gem, the last frame for `.png` and `.jpg`, or a folder of PNG frames. `--fps 25` sets the speed of an animation.
+The file describes its sketch at its top level or with `Gesso.run`. `render` draws without a window. The name after `-o` selects what it writes: an animation for `.gif` and `.apng`, which need the [Flipbook](https://github.com/rbgfx/flipbook) gem, the last frame for `.png` and `.jpg`, or a folder of PNG frames. `--fps 25` sets the speed of an animation. `-o -` writes the last frame to the standard output as a PNG, for example for `| termvas view -`, which shows it in the terminal.
 
 Use <code>--backend file</code> for a headless window run. The
 <code>examples/gui_sketch.rb</code> example shows the optional Twiddle panel.

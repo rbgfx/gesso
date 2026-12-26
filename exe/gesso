@@ -18,6 +18,7 @@ HELP = <<~TEXT
 
   render writes PNG frames to the folder PATH, out by default. A PATH that ends in .gif or .apng gets
   an animation, which needs the flipbook gem, and one that ends in .png or .jpg gets the last frame.
+  With -o -, that frame goes to the standard output as a PNG.
   --fps sets the speed of an animation. The default is the frame rate of the sketch, but at most 50.
 TEXT
 
@@ -74,7 +75,10 @@ begin
     sketch.prepare!
     frames ||= sketch.gif_frames_remaining || 1
     FileUtils.mkdir_p(File.dirname(output))
-    case File.directory?(output) ? "" : File.extname(output).downcase
+    case output == "-" || File.directory?(output) ? output : File.extname(output).downcase
+    when "-"
+      frames.times { sketch.frame }
+      $stdout.binmode.write(Tessel::PNG.encode(sketch.canvas))
     when ".gif", ".apng"
       begin
         require "flipbook"
