@@ -1,6 +1,6 @@
 # Changelog
 
-## [Unreleased]
+## [0.8.0] - 2026-12-26
 
 - Add `filter`, which blurs, tints, or otherwise changes what is drawn so far, with the optional Retouch gem.
 - Run `gesso render` and `gesso run` with YJIT on Ruby 3.3 or newer. Rendering 30 frames of `examples/bubbles.rb` takes about 40% less time.
