@@ -14,6 +14,7 @@
 - Make parts of a layer transparent again with `blend_mode :remove`.
 - Name the valid values when an option has an unknown one.
 - Require rbgl 1.0.1 or newer. Windows did not open with 1.0.0.
+- Draw shapes in the `smooth` mode in 10 to 25% less time. The result is the same.
 
 ## [0.8.0] - 2026-12-26
 
