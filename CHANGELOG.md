@@ -2,6 +2,7 @@
 
 ## [Unreleased]
 
+- Fill shapes, lines, and the background with `linear_gradient` and `radial_gradient`, for example for a sky or a glow.
 - Write an animation with `gesso render sketch.rb --frames 60 -o sketch.gif` or `.apng`, and the last frame with `-o sketch.png`. Until now, these made folders with such names.
 - Move things along a curve with `bezier_point` and `bezier_angle`, which return a position on the curve and the direction there.
 - Add `text_ascent` and `text_descent`, the height of text above and below its baseline, for example to draw a box around it.

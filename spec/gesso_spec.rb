@@ -1023,6 +1023,54 @@ RSpec.describe Gesso do
     expect(sketch.lerp_color("#000000", "#ffffff", 2)).to eq("#ffffffff")
   end
 
+  describe "gradients" do
+    let(:sketch) { Gesso::Sketch.new(width: 100, height: 20).tap(&:no_stroke) }
+    let(:reds) { ->(row) { (0...100).map { |column| sketch.canvas[column, row][0] } } }
+    let(:ramp) { (0...100).map { |column| ((column + 0.5) / 100 * 255).round } }
+
+    it "change over the background, shapes, and lines" do
+      gradient = sketch.linear_gradient(0, 0, 100, 0, "#000000", "#ffffff")
+      sketch.background(gradient)
+      expect(reds.call(7)).to eq(ramp)
+      draw = { rect: -> { sketch.rect(0, 0, 100, 20) }, smooth: -> { sketch.smooth; sketch.rect(-1, 0.5, 102, 18) }, line: -> { sketch.stroke_weight(9); sketch.line(0, 10, 99, 10) } }
+      draw.each_value do |shape|
+        sketch.background(0)
+        sketch.fill(gradient)
+        sketch.stroke(gradient) if shape.equal?(draw[:line])
+        shape.call
+        expect(reds.call(10)).to eq(ramp)
+      end
+    end
+
+    it "pass every color and stop at both ends" do
+      sketch.background(sketch.linear_gradient(20, 0, 80, 0, "#ff0000", "#00ff00", "#0000ff"))
+      expect([5, 50, 95].map { |column| sketch.canvas[column, 3] }).to eq([[255, 0, 0, 255], [0, 251, 4, 255], [0, 0, 255, 255]])
+      sketch.background(sketch.radial_gradient(50, 10, 10, "#ffffff", "#000000"))
+      expect([sketch.canvas[50, 10][0], sketch.canvas[59, 10][0], sketch.canvas[75, 10][0]]).to match([be > 230, be < 20, 0])
+    end
+
+    it "move with the shape and mix with what is below" do
+      sketch.background(0, 0, 255)
+      sketch.translate(100, 0)
+      sketch.scale(-1, 1)
+      sketch.fill(sketch.linear_gradient(0, 0, 100, 0, "#ff000000", "#ff0000"))
+      sketch.rect(0, 0, 100, 10)
+      expect(reds.call(5)).to eq(ramp.reverse)
+      expect(sketch.canvas[0, 5]).to eq([254, 0, 1, 255])
+
+      sketch.blend_mode(:add)
+      sketch.fill(sketch.linear_gradient(0, 0, 100, 0, "#00ff00", "#00ff00"))
+      sketch.rect(0, 10, 100, 10)
+      expect(sketch.canvas[40, 15]).to eq([0, 255, 255, 255])
+    end
+
+    it "refuse a single color, equal points, and a radius of zero" do
+      expect { sketch.linear_gradient(0, 0, 1, 0, "#000000") }.to raise_error(ArgumentError, /two colors/)
+      expect { sketch.linear_gradient(1, 1, 1, 1, "#000000", "#ffffff") }.to raise_error(ArgumentError, /two different points/)
+      expect { sketch.radial_gradient(1, 1, 0, "#000000", "#ffffff") }.to raise_error(ArgumentError, /positive radius/)
+    end
+  end
+
   it "draws open, chord, and pie arcs with integer angles" do
     red = [255, 0, 0, 255]
     blue = [0, 0, 255, 255]

@@ -2,6 +2,8 @@ module Gesso
   VERSION: String
   class Sketch
     def color: (*untyped channels) -> String
+    def linear_gradient: (Numeric x1, Numeric y1, Numeric x2, Numeric y2, *untyped colors) -> untyped
+    def radial_gradient: (Numeric x, Numeric y, Numeric radius, *untyped colors) -> untyped
     def lerp_color: (untyped start, untyped stop, Numeric amount) -> String
     def rect: (Numeric x, Numeric y, Numeric width, Numeric height, ?Numeric radius) -> untyped
     def square: (Numeric x, Numeric y, Numeric size, ?Numeric radius) -> untyped

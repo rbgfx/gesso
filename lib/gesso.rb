@@ -13,6 +13,49 @@ module Gesso
     Paint = Struct.new(:to_bytes) do
       def blend = to_bytes[3] == 255 ? :copy : :alpha
     end
+    # Colors that change over the canvas. The block returns the place of a point in the sketch, from 0 for the first color to 1 for the last.
+    class Gradient
+      # Neighboring colors differ by at most 255 levels.
+      STEPS = 255
+
+      # Text has one color, the first. Gradients with the same key are equal.
+      attr_reader :to_bytes, :key
+
+      def initialize(colors, *key, &place)
+        raise ArgumentError, "a gradient needs at least two colors" if colors.length < 2
+
+        @colors = colors
+        @key = [*key, colors]
+        @to_bytes = colors.first
+        @place = place
+        @last = (colors.length - 1) * STEPS
+        @ramp = []
+      end
+
+      def blend = :gradient
+
+      # The packed colors of a row of pixels. The matrix leads from the sketch to the canvas.
+      def row(first, last, row, matrix)
+        a, b, c, d, e, f = matrix
+        determinant = (a * d - b * c).to_f
+        down = row + 0.5 - f
+        (first..last).map do |column|
+          across = column + 0.5 - e
+          place = @place.call((d * across - c * down) / determinant, (a * down - b * across) / determinant)
+          index = place <= 0 ? 0 : (place >= 1 ? @last : (place * @last).round)
+          @ramp[index] ||= mix(index)
+        end
+      end
+
+      private
+
+      def mix(index)
+        part, step = index.divmod(STEPS)
+        from = @colors[part]
+        to = @colors[part + 1] || from
+        from.zip(to).map { |below, above| below + ((above - below) * step).fdiv(STEPS).round }.pack("C4").unpack1("N")
+      end
+    end
     # Four bytes each, so the images of recent labels take at most 16 MB, and so do scaled and tinted images.
     IMAGE_CACHE_PIXELS = 4_194_304
     # Noise adds the seed to the position, and a Float would round the position away next to a larger seed.
@@ -35,7 +78,7 @@ module Gesso
     MIXED_AT_ONCE = 2048
     # Smooth shapes measure how much of a pixel they cover on this number of lines.
     SAMPLES = 4
-    private_constant :Paint, :IMAGE_CACHE_PIXELS, :NOISE_SEEDS, :BLEND_MODES, :SHAPE_KINDS, :MIXED_AT_ONCE, :SAMPLES
+    private_constant :Paint, :Gradient, :IMAGE_CACHE_PIXELS, :NOISE_SEEDS, :BLEND_MODES, :SHAPE_KINDS, :MIXED_AT_ONCE, :SAMPLES
 
     attr_reader :canvas, :width, :height, :frame_count, :mouse_x, :mouse_y, :mouse_button, :key
 
@@ -79,6 +122,7 @@ module Gesso
       @ui_events = []
       @window_settings = {}
       @title = "gesso"
+      @background = nil
       @shader_cache = {}
       @mix_tables = {}
       @prepared_images = {}
@@ -227,7 +271,32 @@ module Gesso
     end
 
     def background(*args)
-      @canvas.clear(paint(*args))
+      color = paint(*args)
+      return @canvas.clear(color) unless color.is_a?(Gradient)
+
+      # Most sketches draw the same background in every frame.
+      key = [@width, @height, color.key]
+      unless @background&.first == key
+        rows = @height.times.flat_map { |row| color.row(0, @width - 1, row, [1.0, 0.0, 0.0, 1.0, 0.0, 0.0]) }
+        @background = [key, Tessel::Image.from_rgba(@width, @height, rows.pack("N*"))]
+      end
+      @canvas.blit(@background.last, 0, 0, blend: :copy)
+    end
+
+    # The colors change from the first point to the second one, and stay the same beyond them.
+    def linear_gradient(x1, y1, x2, y2, *colors)
+      across, down = x2 - x1, y2 - y1
+      length = (across * across + down * down).to_f
+      raise ArgumentError, "a gradient needs two different points" unless length.finite? && length.positive?
+
+      Gradient.new(colors.map { |color| paint(color).to_bytes }, :linear, x1, y1, x2, y2) { |x, y| ((x - x1) * across + (y - y1) * down) / length }
+    end
+
+    # The colors change from the center to the radius, and stay the same beyond it.
+    def radial_gradient(x, y, radius, *colors)
+      raise ArgumentError, "a gradient needs a positive radius" unless radius.to_f.finite? && radius.positive?
+
+      Gradient.new(colors.map { |color| paint(color).to_bytes }, :radial, x, y, radius) { |column, row| Math.hypot(column - x, row - y) / radius }
     end
 
     def color_mode(mode = :rgb, max1 = 255, max2 = max1, max3 = max1, max_alpha = 255)
@@ -746,6 +815,7 @@ module Gesso
 
     def paint(*args)
       args = args.first if args.length == 1 && args.first.is_a?(Array)
+      return args.first if args.length == 1 && args.first.is_a?(Gradient)
       return Paint.new(Tessel::Color.pack(args.first).bytes) if args.length == 1 && args.first.is_a?(String)
       raise ArgumentError, "color needs 1 to 4 channels" unless (1..4).cover?(args.length)
       alpha = args.length.even? ? args.last : @color_ranges[3]
@@ -1032,9 +1102,9 @@ module Gesso
     end
 
     def fill_spans(spans)
-      return mix_spans(spans, @fill) if @blend_mode != :blend
-
       blend = @fill.blend
+      return mix_spans(spans, @fill) if @blend_mode != :blend || blend == :gradient
+
       return blend_spans(spans) if blend == :alpha
 
       color = @fill.to_bytes
@@ -1042,9 +1112,26 @@ module Gesso
     end
 
     def mix_spans(spans, paint)
+      return paint_gradient(spans, paint) if paint.blend == :gradient
+
       color = paint.to_bytes.pack("C4").unpack1("N")
       mixed = Hash.new { |known, pixel| known[pixel] = mix(color, pixel) }
       replace_pixels(spans) { |bytes| mix_opaque(bytes, paint) || bytes.unpack("N*").map { |pixel| mixed[pixel] }.pack("N*") }
+    end
+
+    def paint_gradient(spans, gradient)
+      spans = spans.map { |first, last, row, opacity| [[first, 0].max, [last, @width - 1].min, row, opacity] }.select { |first, last, row, _| first <= last && row.between?(0, @height - 1) }
+      return if spans.empty? || (@matrix[0] * @matrix[3] - @matrix[1] * @matrix[2]).zero?
+
+      left, top, bottom = spans.map(&:first).min, *spans.map { |span| span[2] }.minmax
+      width = spans.map { |span| span[1] }.max - left + 1
+      pixels = Array.new(width * (bottom - top + 1), 0)
+      spans.each do |first, last, row, opacity|
+        colors = gradient.row(first, last, row, @matrix)
+        colors.map! { |color| color & 0xffffff00 | ((color & 255) * opacity + 127) / 255 } if opacity && opacity < 255
+        pixels[(row - top) * width + first - left, colors.length] = colors
+      end
+      blit(Tessel::Image.from_rgba(width, bottom - top + 1, pixels.pack("N*")), left, top)
     end
 
     # Mixes a color with opaque pixels, or returns nil if one is not opaque or if they are too few to be worth it.
@@ -1191,13 +1278,15 @@ module Gesso
     def paint_lines(lines, paint)
       red, green, blue, = paint.to_bytes
       colors = Hash.new { |known, opacity| known[opacity] = [red, green, blue, opacity].pack("C4").freeze }
-      mixed = [] if @blend_mode != :blend
+      mixed = [] if @blend_mode != :blend || paint.blend == :gradient
+      # The colors of a gradient have their own opacity.
+      alpha = paint.blend == :gradient ? 255 : paint.to_bytes[3]
       row = nil
       # Where the covered part of a row grows or shrinks. One hash serves all rows, because sketches would allocate thousands.
       changes = Hash.new(0.0)
       lines.keys.sort!.each do |line|
         if line / SAMPLES != row
-          paint_row(row, changes, paint.to_bytes[3], colors, mixed) if row
+          paint_row(row, changes, alpha, colors, mixed) if row
           row = line / SAMPLES
         end
         sign = 1
@@ -1210,7 +1299,7 @@ module Gesso
           sign = -sign
         end
       end
-      paint_row(row, changes, paint.to_bytes[3], colors, mixed) if row
+      paint_row(row, changes, alpha, colors, mixed) if row
       mix_covered(mixed, paint) if mixed
     end
 
@@ -1230,6 +1319,8 @@ module Gesso
     end
 
     def mix_covered(spans, paint)
+      return paint_gradient(spans, paint) if paint.blend == :gradient
+
       color = paint.to_bytes.pack("C4").unpack1("N") & 0xffffff00
       replace_pixels(spans) do |bytes|
         pixels = bytes.unpack("N*")
@@ -1257,7 +1348,7 @@ module Gesso
       end
       blend = @stroke.blend
       color = @stroke.to_bytes
-      mixed = [] if @blend_mode != :blend
+      mixed = [] if @blend_mode != :blend || blend == :gradient
       rows.each do |row, spans|
         left = right = nil
         spans.sort!.each do |span|

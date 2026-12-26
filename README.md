@@ -82,6 +82,21 @@ Gesso.run(width: 320, height: 200) do
 end
 ~~~
 
+`linear_gradient` and `radial_gradient` return colors that change over the canvas, for `fill`, `stroke`, and `background`. A linear one goes from one point to another, and a radial one from a center to a radius. Both take two or more colors, which can be transparent:
+
+~~~ruby
+Gesso.run(width: 320, height: 200) do
+  draw do
+    background linear_gradient(0, 0, 0, 200, "#101840", "#a04070", "#ffb060")
+    no_stroke
+    fill radial_gradient(240, 60, 50, "#ffffff", "#fff0a080", "#ffd08000")
+    circle 240, 60, 50
+  end
+end
+~~~
+
+The points move with `translate`, `rotate`, and `scale`, except in `background`. Text takes the first color. A background that stays the same is calculated once, and a new one for 640x480 pixels takes about 40 ms with YJIT.
+
 Shapes have hard, stepped edges at first. Call `smooth` in `setup` for soft edges, and before `text_font` for soft letters. Drawing then takes several times as long, so a sketch with hundreds of shapes may need a smaller canvas or `no_smooth` for some of them:
 
 ~~~ruby
@@ -451,7 +466,7 @@ end
 | Sketch | `size`, `title`, `setup`, `draw`, `gui`, `frame_rate`, `frame_count`, `millis`, `no_loop`, `redraw`, `full_screen`, `cursor`, `no_cursor`, `width`, `height` |
 | Input | `mouse_x`, `mouse_y`, `pmouse_x`, `pmouse_y`, `mouse_pressed?`, `mouse_button`, `key`, `key_pressed?`, and the handlers `mouse_pressed`, `mouse_released`, `mouse_moved`, `mouse_dragged`, `mouse_wheel`, `key_pressed`, `key_released` |
 | Shapes | `point`, `line`, `rect`, `square`, `circle`, `ellipse`, `triangle`, `quad`, `arc`, `bezier`, `bezier_point`, `bezier_angle`, `begin_shape`, `vertex`, `bezier_vertex`, `quadratic_vertex`, `curve_vertex`, `begin_contour`, `end_contour`, `end_shape` |
-| Style | `background`, `fill`, `no_fill`, `stroke`, `no_stroke`, `stroke_weight`, `stroke_cap`, `stroke_join`, `rect_mode`, `ellipse_mode`, `color_mode`, `color`, `lerp_color`, `blend_mode`, `clip`, `smooth`, `no_smooth` |
+| Style | `background`, `fill`, `no_fill`, `stroke`, `no_stroke`, `stroke_weight`, `stroke_cap`, `stroke_join`, `rect_mode`, `ellipse_mode`, `color_mode`, `color`, `lerp_color`, `linear_gradient`, `radial_gradient`, `blend_mode`, `clip`, `smooth`, `no_smooth` |
 | Text | `text`, `text_size`, `text_align`, `text_width`, `text_ascent`, `text_descent`, `text_font` |
 | Images | `load_image`, `image`, `image_mode`, `tint`, `no_tint`, `create_graphics`, `filter`, `get`, `set`, `load_pixels`, `pixels`, `update_pixels`, `save`, `save_gif`, `gif_frames_remaining`, `shader_background` |
 | Transforms | `translate`, `rotate`, `scale`, `shear_x`, `shear_y`, `apply_matrix`, `push`, `pop`, `reset_matrix` |
