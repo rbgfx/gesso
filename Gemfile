@@ -7,6 +7,7 @@ gemspec
 
 gem "twiddle"
 gem "flipbook"
+gem "retouch"
 
 gem "irb"
 gem "rake", "~> 13.0"

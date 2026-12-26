@@ -340,6 +340,21 @@ end
 
 As in Processing, the transform is reset at the start of every frame, so call `translate`, `rotate`, and `scale` in `draw`. Fill, stroke, and mode settings are kept.
 
+`filter` changes everything that is drawn so far. It needs the optional [Retouch](https://github.com/rbgfx/retouch) gem and takes the operations of Retouch that keep the size, such as `:blur`, `:grayscale`, `:invert`, `:pixelate`, and `:tint`. Inside of `clip`, it changes only that rectangle. This sketch draws a glow behind sharp circles:
+
+~~~ruby
+Gesso.run(width: 320, height: 200) do
+  draw do
+    background 16, 24, 39
+    no_stroke
+    fill 240, 120, 80
+    5.times { |i| circle 40 + i * 60, 100, 18 }
+    filter :blur, 8
+    5.times { |i| circle 40 + i * 60, 100, 12 }
+  end
+end
+~~~
+
 Install the optional [Flipbook](https://github.com/rbgfx/flipbook) gem to record the next frames as an animated GIF:
 
 ~~~ruby
@@ -406,7 +421,7 @@ end
 | Shapes | `point`, `line`, `rect`, `square`, `circle`, `ellipse`, `triangle`, `quad`, `arc`, `bezier`, `begin_shape`, `vertex`, `bezier_vertex`, `curve_vertex`, `begin_contour`, `end_contour`, `end_shape` |
 | Style | `background`, `fill`, `no_fill`, `stroke`, `no_stroke`, `stroke_weight`, `stroke_cap`, `stroke_join`, `rect_mode`, `ellipse_mode`, `color_mode`, `color`, `lerp_color`, `blend_mode`, `clip`, `smooth`, `no_smooth` |
 | Text | `text`, `text_size`, `text_align`, `text_width`, `text_font` |
-| Images | `load_image`, `image`, `image_mode`, `tint`, `no_tint`, `create_graphics`, `get`, `set`, `load_pixels`, `pixels`, `update_pixels`, `save`, `save_gif`, `gif_frames_remaining`, `shader_background` |
+| Images | `load_image`, `image`, `image_mode`, `tint`, `no_tint`, `create_graphics`, `filter`, `get`, `set`, `load_pixels`, `pixels`, `update_pixels`, `save`, `save_gif`, `gif_frames_remaining`, `shader_background` |
 | Transforms | `translate`, `rotate`, `scale`, `shear_x`, `shear_y`, `push`, `pop`, `reset_matrix` |
 | Numbers | `random`, `random_gaussian`, `random_seed`, `noise`, `noise_seed`, `map`, `lerp`, `constrain`, `dist`, `degrees`, `radians` |
 
