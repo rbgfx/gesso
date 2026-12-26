@@ -6,6 +6,23 @@ require "flipbook"
 require "rbgl"
 
 RSpec.describe Gesso do
+  it "filters what is drawn so far, or only a part of it" do
+    sketch = Gesso::Sketch.new(width: 4, height: 2)
+    sketch.background 200, 100, 0
+    sketch.clip(0, 0, 2, 2) { sketch.filter :invert }
+    expect([sketch.get(0, 0), sketch.get(2, 0)]).to eq([[55, 155, 255, 255], [200, 100, 0, 255]])
+
+    sketch.filter :pixelate, 4
+    sketch.filter "tint", "#000000", amount: 0.5
+    expect(sketch.canvas.bytes.unpack("N*").uniq.length).to eq(1)
+    sketch.set(0, 0, "#ffffff")
+    expect(sketch.get(0, 0)).to eq([255, 255, 255, 255])
+
+    expect { sketch.filter :rotate, 90 }.to raise_error(ArgumentError, "rotate changes the size of the canvas")
+    expect { sketch.filter :system }.to raise_error(ArgumentError, "unknown filter: system")
+    expect([sketch.canvas.width, sketch.canvas.height]).to eq([4, 2])
+  end
+
   it "has a version number" do
     expect(Gesso::VERSION).not_to be nil
   end

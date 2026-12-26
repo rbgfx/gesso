@@ -501,6 +501,21 @@ module Gesso
       end
     end
 
+    # Changes everything that is drawn so far with an operation of Retouch, such as :blur.
+    def filter(name, *arguments, **options)
+      begin
+        require "retouch"
+      rescue LoadError => error
+        raise LoadError, "Gesso#filter requires the optional retouch gem", cause: error
+      end
+      raise ArgumentError, "unknown filter: #{name}" unless Retouch::Pipeline::OPERATIONS.include?(name.to_sym)
+
+      result = Retouch::Operations.public_send(name, @canvas, *arguments, **options)
+      raise ArgumentError, "#{name} changes the size of the canvas" unless [result.width, result.height] == [@width, @height]
+
+      @canvas = result
+    end
+
     # Returns a transparent layer with the same drawing methods, which image draws.
     def create_graphics(width, height) = Sketch.new(width: 1, height: 1, seed: @noise_seed).tap { |layer| layer.size(width, height) }
 
