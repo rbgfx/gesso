@@ -8,11 +8,18 @@ require "gesso/auto"
 # Image processing here is Ruby code, which YJIT often runs in half the time. Ruby 3.3 can turn it on here.
 RubyVM::YJIT.enable if defined?(RubyVM::YJIT) && RubyVM::YJIT.respond_to?(:enable)
 
-USAGE = "usage: gesso render FILE [--frames N] [-o DIR] | run FILE [--backend NAME] [--frames N] [-o DIR]"
+USAGE = "usage: gesso render FILE [--frames N] [--fps N] [-o PATH] | run FILE [--backend NAME] [--frames N] [-o DIR]"
+HELP = <<~TEXT
+  #{USAGE}
+
+  render writes PNG frames to the folder PATH, out by default. A PATH that ends in .gif or .apng gets
+  an animation, which needs the flipbook gem, and one that ends in .png or .jpg gets the last frame.
+  --fps sets the speed of an animation. The default is the frame rate of the sketch, but at most 50.
+TEXT
 
 command = ARGV.shift
 if %w[--help -h].include?(command)
-  puts USAGE
+  puts HELP
   exit
 elsif command == "--version"
   puts Gesso::VERSION
@@ -24,12 +31,14 @@ end
 
 backend = :auto
 frames = nil
+fps = nil
 output = nil
 begin
   OptionParser.new(USAGE) do |opts|
     opts.on("--backend NAME") { |value| backend = value.to_sym } if command == "run"
     opts.on("--frames N", Integer) { |value| frames = value }
-    opts.on("-o DIR") { |value| output = value }
+    opts.on("--fps N", Float) { |value| fps = value } if command == "render"
+    opts.on("-o PATH") { |value| output = value }
   end.parse!(ARGV)
 rescue OptionParser::ParseError => error
   abort "gesso: #{error.message}"
@@ -38,6 +47,7 @@ path = ARGV.shift
 abort USAGE unless path
 abort "gesso: no such file: #{path}" unless File.file?(path)
 abort "gesso: --frames must be positive" if frames && !frames.positive?
+abort "gesso: --fps must be positive" if fps && !fps.positive?
 
 begin
   load File.expand_path(path)
@@ -45,10 +55,29 @@ begin
   sketch = Gesso::Auto.sketch
   if command == "render"
     output ||= "out"
-    FileUtils.mkdir_p(output)
     sketch.prepare!
     frames ||= sketch.gif_frames_remaining || 1
-    frames.times { |index| sketch.frame.write(File.join(output, format("frame_%05d.png", index))) }
+    FileUtils.mkdir_p(File.dirname(output))
+    case File.directory?(output) ? "" : File.extname(output).downcase
+    when ".gif", ".apng"
+      begin
+        require "flipbook"
+      rescue LoadError
+        abort "gesso: animations need the flipbook gem; install it with: gem install flipbook"
+      end
+      writer = File.extname(output).downcase == ".gif" ? Flipbook::GIF::Writer : Flipbook::APNG::Writer
+      # Many programs show GIF frames that are shorter than a fiftieth of a second much longer.
+      delay = 1 / (fps || [sketch.frame_rate, 50].min).to_r
+      writer.open(output, width: sketch.width, height: sketch.height) do |animation|
+        frames.times { animation.add(sketch.frame, delay:) }
+      end
+    when ".png", ".jpg", ".jpeg"
+      frames.times { sketch.frame }
+      sketch.save(output)
+    else
+      FileUtils.mkdir_p(output)
+      frames.times { |index| sketch.frame.write(File.join(output, format("frame_%05d.png", index))) }
+    end
     sketch.close
   else
     Gesso::Runner::Window.run(sketch, backend: backend, frames: frames, output_dir: output || ".")
