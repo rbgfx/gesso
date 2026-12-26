@@ -1,6 +1,6 @@
 # Changelog
 
-## [Unreleased]
+## [0.9.0] - 2026-12-26
 
 - Choose an installed font by its name, as in `text_font "Hiragino Sans"`, with Glyphic 0.7.0 or newer, and warn once about characters that the font does not have. Japanese text without a font became `???` silently.
 - Fill shapes, lines, and the background with `linear_gradient` and `radial_gradient`, for example for a sky or a glow.
