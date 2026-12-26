@@ -26,13 +26,16 @@ module Gesso
       screen: ->(below, above, alpha) { below + ((255 - below) * above * alpha + 32_512) / 65_025 },
       lightest: ->(below, above, alpha) { above > below ? below + ((above - below) * alpha + 127) / 255 : below },
       darkest: ->(below, above, alpha) { above < below ? below - ((below - above) * alpha + 127) / 255 : below },
-      difference: ->(below, above, alpha) { ((above - below).abs * alpha + below * (255 - alpha) + 127) / 255 }
+      difference: ->(below, above, alpha) { ((above - below).abs * alpha + below * (255 - alpha) + 127) / 255 },
+      remove: nil # Only takes opacity away and keeps the color.
     }.freeze
+    # The number of vertices that draw one part of a shape, and the number of new ones that draw the next part.
+    SHAPE_KINDS = { points: [1, 1], lines: [2, 2], triangles: [3, 3], triangle_strip: [3, 1], triangle_fan: [3, 1], quads: [4, 4], quad_strip: [4, 2] }.freeze
     # The bytes from which a blend mode changes all pixels at once. Its tables take longer than a few pixels.
     MIXED_AT_ONCE = 2048
     # Smooth shapes measure how much of a pixel they cover on this number of lines.
     SAMPLES = 4
-    private_constant :Paint, :IMAGE_CACHE_PIXELS, :NOISE_SEEDS, :BLEND_MODES, :MIXED_AT_ONCE, :SAMPLES
+    private_constant :Paint, :IMAGE_CACHE_PIXELS, :NOISE_SEEDS, :BLEND_MODES, :SHAPE_KINDS, :MIXED_AT_ONCE, :SAMPLES
 
     attr_reader :canvas, :width, :height, :frame_count, :mouse_x, :mouse_y, :mouse_button, :key
 
@@ -379,7 +382,12 @@ module Gesso
       Math.atan2(y, x)
     end
 
-    def begin_shape
+    # Without a kind, the vertices surround one shape. With a kind, every few of them draw a part, such as a triangle.
+    def begin_shape(kind = nil)
+      kind = kind&.to_sym
+      raise ArgumentError, "shape kind must be one of #{SHAPE_KINDS.keys.map(&:inspect).join(", ")}" unless kind.nil? || SHAPE_KINDS.key?(kind)
+
+      @shape_kind = kind
       @shape = []
       @curve = []
       @holes = []
@@ -389,6 +397,7 @@ module Gesso
     # The vertices until end_contour surround a hole in the shape.
     def begin_contour
       raise RuntimeError, "begin_contour requires begin_shape" unless @shape
+      require_outline("begin_contour")
 
       end_contour
       @outline = @shape
@@ -407,10 +416,12 @@ module Gesso
 
     def vertex(x, y)
       @shape << [x, y]
+      draw_shape_part if @shape_kind
     end
 
     def bezier_vertex(control_x1, control_y1, control_x2, control_y2, x, y)
       raise RuntimeError, "bezier_vertex requires a vertex before it" if @shape.empty?
+      require_outline("bezier_vertex")
 
       @shape.concat(bezier_points(@shape.last, [control_x1, control_y1], [control_x2, control_y2], [x, y]).drop(1))
     end
@@ -425,6 +436,7 @@ module Gesso
 
     # The curve passes through every point except the first and the last, which only set its direction.
     def curve_vertex(x, y)
+      require_outline("curve_vertex")
       @curve = [*@curve.last(3), [x, y]]
       return if @curve.length < 4
 
@@ -436,6 +448,8 @@ module Gesso
 
     def end_shape(close: true)
       end_contour
+      return @shape = nil if @shape_kind # Its parts are drawn already.
+
       if close
         polygon(@shape, holes: @holes)
       else
@@ -891,6 +905,10 @@ module Gesso
     def mix(color, pixel)
       alpha, below_alpha = color & 255, pixel & 255
       return pixel if alpha.zero?
+      if @blend_mode == :remove
+        rest = (below_alpha * (255 - alpha) + 127) / 255
+        return rest.zero? ? 0 : pixel & 0xffffff00 | rest
+      end
       return color if below_alpha.zero?
 
       formula = BLEND_MODES[@blend_mode]
@@ -934,6 +952,25 @@ module Gesso
       color = @stroke.to_bytes
       [top, bottom].each { |row| @canvas.hspan(left, right, row, color) }
       [left, right].each { |column| @canvas.fill_rect(column, top, 1, bottom - top + 1, color) }
+    end
+
+    def require_outline(name)
+      raise RuntimeError, "#{name} requires begin_shape without a kind" if @shape_kind
+    end
+
+    # Draws a part as soon as its last vertex is there, so every part can have its own color.
+    def draw_shape_part
+      count, step = SHAPE_KINDS[@shape_kind]
+      return if @shape.length < count || (@shape.length - count) % step != 0
+
+      first, second, third, fourth = @shape.last(count)
+      case @shape_kind
+      when :points then point(*first)
+      when :lines then line(*first, *second)
+      when :triangle_fan then polygon([@shape.first, second, third])
+      when :quad_strip then polygon([first, second, fourth, third])
+      else polygon(@shape.last(count))
+      end
     end
 
     def polygon(points, close: true, holes: [])
@@ -987,7 +1024,7 @@ module Gesso
     # Each channel of the result depends only on that of the pixel, so String#tr replaces all of them at once.
     def mix_opaque(bytes, paint)
       size = bytes.bytesize
-      return if size < MIXED_AT_ONCE
+      return if size < MIXED_AT_ONCE || @blend_mode == :remove
 
       opaque = to_integer("\0\0\0\xFF".b * (size / 4))
       return if to_integer(bytes) & opaque != opaque
