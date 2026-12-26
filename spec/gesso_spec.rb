@@ -1454,6 +1454,21 @@ RSpec.describe Gesso do
       end
     end
 
+    it "writes the kind of file that the output is named after" do
+      sketch = "size 8, 4\ndraw { background frame_count * 40 }\n"
+      Dir.mktmpdir do |directory|
+        paths = %w[a.gif b.APNG new/c.png d.jpg].map { |name| File.join(directory, name) }
+        paths.each { |path| expect(gesso("render", "sketch.rb", "--frames", "3", "-o", path, sketch:).first(3)).to eq(["", true, []]) }
+        expect(Flipbook.read(paths[0]).map { |frame| frame[0, 0][0] }).to eq([0, 40, 80])
+        expect(File.binread(paths[1]).scan("fcTL").length).to eq(3)
+        expect(paths.last(2).map { |path| Tessel.read(path)[0, 0][0] }).to all(be_within(2).of(80))
+
+        gesso("render", "sketch.rb", "--frames", "2", "--fps", "4", "-o", paths[0], sketch:)
+        hundredths = File.binread(paths[0]).scan(/\x21\xF9\x04.(..)/mn).flatten.map { |bytes| bytes.unpack1("v") }
+        expect(hundredths).to eq([25, 25])
+      end
+    end
+
     it "prints its version" do
       expect(gesso("--version").first(2)).to eq(["#{Gesso::VERSION}\n", true])
     end
