@@ -1,5 +1,10 @@
 # Changelog
 
+## [Unreleased]
+
+- Move things along a curve with `bezier_point` and `bezier_angle`, which return a position on the curve and the direction there.
+- Add `text_ascent` and `text_descent`, the height of text above and below its baseline, for example to draw a box around it.
+
 ## [0.8.0] - 2026-12-26
 
 - Add `filter`, which blurs, tints, or otherwise changes what is drawn so far, with the optional Retouch gem.

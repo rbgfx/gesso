@@ -356,6 +356,22 @@ module Gesso
       polygon(bezier_points([x1, y1], [control_x1, control_y1], [control_x2, control_y2], [x2, y2]), close: false)
     end
 
+    # Returns the position on the curve that bezier draws, from the first point at 0 to the last one at 1.
+    def bezier_point(x1, y1, control_x1, control_y1, control_x2, control_y2, x2, y2, amount)
+      bezier_position([x1, y1], [control_x1, control_y1], [control_x2, control_y2], [x2, y2], amount.to_f)
+    end
+
+    # Returns the angle in which the curve runs at that position, for rotate.
+    def bezier_angle(x1, y1, control_x1, control_y1, control_x2, control_y2, x2, y2, amount)
+      # A control point on the end of the curve leaves no direction exactly there.
+      t = amount.to_f.clamp(1e-6, 1 - 1e-6)
+      u = 1 - t
+      x, y = [[x1, control_x1, control_x2, x2], [y1, control_y1, control_y2, y2]].map do |first, control1, control2, last|
+        u * u * (control1 - first) + 2 * u * t * (control2 - control1) + t * t * (last - control2)
+      end
+      Math.atan2(y, x)
+    end
+
     def begin_shape
       @shape = []
       @curve = []
@@ -620,8 +636,17 @@ module Gesso
       width = font.text_width(value.to_s)
       @font_size ? (width * @font_size / font.line_height).round : width
     end
+    # The height of the text above and below its baseline.
+    def text_ascent = font_measure(:ascent)
+    def text_descent = font_measure(:descent)
 
     private
+
+    def font_measure(name)
+      require "glyphic"
+      font = @font || Glyphic.default
+      font.public_send(name) * (@font_size ? @font_size / font.line_height : 1.0)
+    end
 
     def still? = !@looping && @frame_count.positive? && !@redraw && @ui_events.empty?
 
@@ -742,10 +767,13 @@ module Gesso
       length = [first, control1, control2, last].each_cons(2).sum { |from, to| dist(*from, *to) }
       count = [(length * [Math.hypot(a, b), Math.hypot(c, d)].max / 4).ceil, 8].max
       (0..count).map do |index|
-        t = index.to_f / count
-        u = 1 - t
-        [0, 1].map { |axis| u**3 * first[axis] + 3 * u * u * t * control1[axis] + 3 * u * t * t * control2[axis] + t**3 * last[axis] }
+        bezier_position(first, control1, control2, last, index.to_f / count)
       end
+    end
+
+    def bezier_position(first, control1, control2, last, t)
+      u = 1 - t
+      [0, 1].map { |axis| u**3 * first[axis] + 3 * u * u * t * control1[axis] + 3 * u * t * t * control2[axis] + t**3 * last[axis] }
     end
 
     def transform(point)

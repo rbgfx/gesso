@@ -124,6 +124,22 @@ begin_shape
 end_shape close: false
 ~~~
 
+`bezier_point` returns the position on such a curve, from 0 at its start to 1 at its end, and `bezier_angle` the direction there. Move something along a path with them:
+
+~~~ruby
+path = [40, 160, 100, 20, 220, 180, 280, 40]
+
+draw do
+  background 24
+  amount = frame_count % 120 / 120.0
+  push
+  translate(*bezier_point(*path, amount))
+  rotate bezier_angle(*path, amount)
+  triangle 10, 0, -6, -5, -6, 5
+  pop
+end
+~~~
+
 Vertices between `begin_contour` and `end_contour` surround a hole. A shape can have several holes, also with curved sides:
 
 ~~~ruby
@@ -418,9 +434,9 @@ end
 | --- | --- |
 | Sketch | `size`, `title`, `setup`, `draw`, `gui`, `frame_rate`, `frame_count`, `millis`, `no_loop`, `redraw`, `full_screen`, `cursor`, `no_cursor`, `width`, `height` |
 | Input | `mouse_x`, `mouse_y`, `pmouse_x`, `pmouse_y`, `mouse_pressed?`, `mouse_button`, `key`, `key_pressed?`, and the handlers `mouse_pressed`, `mouse_released`, `mouse_moved`, `mouse_dragged`, `mouse_wheel`, `key_pressed`, `key_released` |
-| Shapes | `point`, `line`, `rect`, `square`, `circle`, `ellipse`, `triangle`, `quad`, `arc`, `bezier`, `begin_shape`, `vertex`, `bezier_vertex`, `curve_vertex`, `begin_contour`, `end_contour`, `end_shape` |
+| Shapes | `point`, `line`, `rect`, `square`, `circle`, `ellipse`, `triangle`, `quad`, `arc`, `bezier`, `bezier_point`, `bezier_angle`, `begin_shape`, `vertex`, `bezier_vertex`, `curve_vertex`, `begin_contour`, `end_contour`, `end_shape` |
 | Style | `background`, `fill`, `no_fill`, `stroke`, `no_stroke`, `stroke_weight`, `stroke_cap`, `stroke_join`, `rect_mode`, `ellipse_mode`, `color_mode`, `color`, `lerp_color`, `blend_mode`, `clip`, `smooth`, `no_smooth` |
-| Text | `text`, `text_size`, `text_align`, `text_width`, `text_font` |
+| Text | `text`, `text_size`, `text_align`, `text_width`, `text_ascent`, `text_descent`, `text_font` |
 | Images | `load_image`, `image`, `image_mode`, `tint`, `no_tint`, `create_graphics`, `filter`, `get`, `set`, `load_pixels`, `pixels`, `update_pixels`, `save`, `save_gif`, `gif_frames_remaining`, `shader_background` |
 | Transforms | `translate`, `rotate`, `scale`, `shear_x`, `shear_y`, `push`, `pop`, `reset_matrix` |
 | Numbers | `random`, `random_gaussian`, `random_seed`, `noise`, `noise_seed`, `map`, `lerp`, `constrain`, `dist`, `degrees`, `radians` |
