@@ -9,6 +9,7 @@
 - Draw large translucent shapes faster. Over a photo, they take less than half the time. With a `blend_mode` such as `:add`, they take a fifth to a third of it.
 - Add `noise_detail`, which adds finer noise for terrain and clouds, `quadratic_vertex` for curved sides with one control point, and `apply_matrix`.
 - Name the valid values when an option has an unknown one.
+- Require rbgl 1.0.1 or newer. Windows did not open with 1.0.0.
 
 ## [0.8.0] - 2026-12-26
 
