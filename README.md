@@ -112,7 +112,7 @@ Gesso.run(width: 320, height: 200, runner: :window) do
 end
 ~~~
 
-`bezier` draws a curve between two points. Inside `begin_shape` and `end_shape`, `bezier_vertex` and `curve_vertex` add curved sides:
+`bezier` draws a curve between two points. Inside `begin_shape` and `end_shape`, `bezier_vertex`, `quadratic_vertex`, and `curve_vertex` add curved sides:
 
 ~~~ruby
 no_fill
@@ -434,17 +434,18 @@ end
 | --- | --- |
 | Sketch | `size`, `title`, `setup`, `draw`, `gui`, `frame_rate`, `frame_count`, `millis`, `no_loop`, `redraw`, `full_screen`, `cursor`, `no_cursor`, `width`, `height` |
 | Input | `mouse_x`, `mouse_y`, `pmouse_x`, `pmouse_y`, `mouse_pressed?`, `mouse_button`, `key`, `key_pressed?`, and the handlers `mouse_pressed`, `mouse_released`, `mouse_moved`, `mouse_dragged`, `mouse_wheel`, `key_pressed`, `key_released` |
-| Shapes | `point`, `line`, `rect`, `square`, `circle`, `ellipse`, `triangle`, `quad`, `arc`, `bezier`, `bezier_point`, `bezier_angle`, `begin_shape`, `vertex`, `bezier_vertex`, `curve_vertex`, `begin_contour`, `end_contour`, `end_shape` |
+| Shapes | `point`, `line`, `rect`, `square`, `circle`, `ellipse`, `triangle`, `quad`, `arc`, `bezier`, `bezier_point`, `bezier_angle`, `begin_shape`, `vertex`, `bezier_vertex`, `quadratic_vertex`, `curve_vertex`, `begin_contour`, `end_contour`, `end_shape` |
 | Style | `background`, `fill`, `no_fill`, `stroke`, `no_stroke`, `stroke_weight`, `stroke_cap`, `stroke_join`, `rect_mode`, `ellipse_mode`, `color_mode`, `color`, `lerp_color`, `blend_mode`, `clip`, `smooth`, `no_smooth` |
 | Text | `text`, `text_size`, `text_align`, `text_width`, `text_ascent`, `text_descent`, `text_font` |
 | Images | `load_image`, `image`, `image_mode`, `tint`, `no_tint`, `create_graphics`, `filter`, `get`, `set`, `load_pixels`, `pixels`, `update_pixels`, `save`, `save_gif`, `gif_frames_remaining`, `shader_background` |
-| Transforms | `translate`, `rotate`, `scale`, `shear_x`, `shear_y`, `push`, `pop`, `reset_matrix` |
-| Numbers | `random`, `random_gaussian`, `random_seed`, `noise`, `noise_seed`, `map`, `lerp`, `constrain`, `dist`, `degrees`, `radians` |
+| Transforms | `translate`, `rotate`, `scale`, `shear_x`, `shear_y`, `apply_matrix`, `push`, `pop`, `reset_matrix` |
+| Numbers | `random`, `random_gaussian`, `random_seed`, `noise`, `noise_seed`, `noise_detail`, `map`, `lerp`, `constrain`, `dist`, `degrees`, `radians` |
 
 Some of them differ from Processing:
 
 - `circle` takes the center and a radius, not a diameter.
 - `ellipse` takes the top-left corner of its bounding box. `ellipse_mode :center` selects the center.
+- `noise` has one octave until `noise_detail 4` adds finer ones, and its values always stay between 0 and 1.
 - `push` and `pop` save only the transform, not the styles.
 - `background` replaces the canvas, also with an opacity below 255. To fade the previous frame, draw a `rect` over the canvas with `no_stroke` and `fill 0, 25`.
 - `text` places the top of the first line at `y`. `text_align :left, :baseline` places the baseline there.

@@ -7,6 +7,7 @@
 - Draw `shader_background` with a simple shader in about half the time.
 - Keep scaled and tinted images between draws. A frame that draws one tinted sprite 60 times takes about an eighth of the time with YJIT.
 - Draw large translucent shapes faster. Over a photo, they take less than half the time.
+- Add `noise_detail`, which adds finer noise for terrain and clouds, `quadratic_vertex` for curved sides with one control point, and `apply_matrix`.
 
 ## [0.8.0] - 2026-12-26
 

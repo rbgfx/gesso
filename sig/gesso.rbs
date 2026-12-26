@@ -11,6 +11,9 @@ module Gesso
     def bezier_angle: (Numeric x1, Numeric y1, Numeric control_x1, Numeric control_y1, Numeric control_x2, Numeric control_y2, Numeric x2, Numeric y2, Numeric amount) -> Float
     def bezier_vertex: (Numeric control_x1, Numeric control_y1, Numeric control_x2, Numeric control_y2, Numeric x, Numeric y) -> untyped
     def curve_vertex: (Numeric x, Numeric y) -> untyped
+    def quadratic_vertex: (Numeric control_x, Numeric control_y, Numeric x, Numeric y) -> untyped
+    def noise_detail: (Integer octaves, ?Numeric falloff) -> untyped
+    def apply_matrix: (Numeric a, Numeric b, Numeric c, Numeric d, Numeric e, Numeric f) -> untyped
     def begin_contour: () -> untyped
     def end_contour: () -> untyped
     def clip: [T] (Numeric x, Numeric y, Numeric width, Numeric height) { () -> T } -> T
