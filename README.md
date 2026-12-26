@@ -242,6 +242,18 @@ setup do
 end
 ~~~
 
+`outline:` draws an edge around the letters, for example to keep a score readable on any background. It gets wider with the size of the text, unless you pass `outline_width:`:
+
+~~~ruby
+Gesso.run(width: 320, height: 200) do
+  draw do
+    background "#7ec850"
+    text_size 32
+    text "SCORE #{frame_count}", 10, 10, outline: "#1b3a0f"
+  end
+end
+~~~
+
 `text` takes a width as an optional last argument. It breaks the text into lines between the words, and `text_align` then aligns the lines inside this width, which starts at `x`:
 
 ~~~ruby
@@ -486,7 +498,7 @@ Some of them differ from Processing:
 - `circle` takes the center and a radius, not a diameter.
 - `ellipse` takes the top-left corner of its bounding box. `ellipse_mode :center` selects the center.
 - `noise` has one octave until `noise_detail 4` adds finer ones, and its values always stay between 0 and 1.
-- `push` and `pop` save only the transform, not the styles.
+- `push` and `pop` save only the transform, not the styles. `push do ... end` calls `pop` after the block.
 - `background` replaces the canvas, also with an opacity below 255. To fade the previous frame, draw a `rect` over the canvas with `no_stroke` and `fill 0, 25`.
 - `text` places the top of the first line at `y`. `text_align :left, :baseline` places the baseline there.
 

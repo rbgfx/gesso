@@ -1194,6 +1194,46 @@ RSpec.describe Gesso do
     expect { Gesso::Sketch.new.text_leading(0) }.to raise_error(ArgumentError, "text leading must be positive")
   end
 
+  it "goes back to the old transform after a block of push" do
+    sketch = Gesso::Sketch.new(width: 40, height: 40)
+    sketch.background(0)
+    sketch.no_stroke
+    result = sketch.push do
+      sketch.translate(20, 20)
+      sketch.rect(0, 0, 5, 5)
+      :done
+    end
+    sketch.rect(0, 0, 5, 5)
+    expect(result).to eq(:done)
+    expect([sketch.canvas[22, 22], sketch.canvas[2, 2]]).to eq([[255, 255, 255, 255]] * 2)
+    expect { sketch.push { raise "stop" } }.to raise_error("stop")
+    expect { sketch.pop }.to raise_error(RuntimeError, "transform stack is empty")
+  end
+
+  it "draws an outline around text, which stays in place" do
+    draw = lambda do |size, align, *arguments, **options|
+      sketch = Gesso::Sketch.new(width: 120, height: 80)
+      sketch.background(0)
+      sketch.fill(255)
+      sketch.text_size(size) if size
+      sketch.text_align(*align)
+      sketch.text(*arguments, **options)
+      sketch.canvas.bytes.unpack("N*")
+    end
+    places = ->(pixels, color) { pixels.each_index.select { |index| pixels[index] == color } }
+    aligns = %i[left center right].product(%i[top center bottom baseline])
+
+    [nil, 18, 36].product(aligns, [["Hi", 60, 40], ["Hi Hi", 40, 40, 40]]).each do |size, align, arguments|
+      outlined = draw.call(size, align, *arguments, outline: "#f00")
+      expect(places.call(outlined, 0xffffffff)).to eq(places.call(draw.call(size, align, *arguments), 0xffffffff)), "#{size} #{align} #{arguments}"
+      expect(places.call(outlined, 0xff0000ff).length).to be > 20
+    end
+    widths = [nil, 2, 5].map { |width| places.call(draw.call(nil, %i[left top], "Hi", 20, 20, outline: "#f00", outline_width: width), 0xff0000ff).length }
+    expect(widths).to eq(widths.sort.uniq)
+    expect { Gesso::Sketch.new.text("Hi", 0, 0, outline_width: 2) }.to raise_error(ArgumentError, "outline_width needs a color for the outline")
+    expect { Gesso::Sketch.new.text("Hi", 0, 0, outline: "#f00", outline_width: 0) }.to raise_error(ArgumentError, "outline_width must be positive")
+  end
+
   it "breaks text into lines of a width and aligns each line" do
     require "glyphic"
     size = Glyphic.default.line_height * 2

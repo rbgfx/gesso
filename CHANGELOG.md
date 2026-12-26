@@ -3,6 +3,8 @@
 ## [Unreleased]
 
 - Point to `-o` in `gesso render sketch.rb sketch.gif`. The name was ignored.
+- Draw an edge around letters with `text "SCORE", 10, 10, outline: "#000"`, which keeps them readable on any background.
+- Let `push` take a block, and go back to the old transform after it. The block was ignored, and nothing in it appeared.
 - Set the distance between the lines of a text with `text_leading`. Gesso now needs Glyphic 0.7.0 or newer.
 
 ## [0.9.0] - 2026-12-26

@@ -539,7 +539,18 @@ module Gesso
       polygon(mode == :pie ? [[x, y], *points] : points, close: mode != :open)
     end
 
-    def push = @matrices << @matrix.dup
+    # With a block, the transform returns to its state before the block, and pop is not needed.
+    def push
+      @matrices << @matrix.dup
+      return @matrices unless block_given?
+
+      begin
+        yield
+      ensure
+        pop
+      end
+    end
+
     def pop
       raise RuntimeError, "transform stack is empty" if @matrices.empty?
       @matrix = @matrices.pop
@@ -707,27 +718,33 @@ module Gesso
     end
 
     # A width breaks the text into lines between its words, and aligns them in a box that starts at x.
-    def text(value, x, y, width = nil, color: @fill)
+    # An outline in another color keeps the text readable on any picture.
+    def text(value, x, y, width = nil, color: @fill, outline: nil, outline_width: nil)
+      raise ArgumentError, "outline_width needs a color for the outline" if outline_width && !outline
+      raise ArgumentError, "outline_width must be positive" if outline_width && !outline_width.positive?
+
       require "glyphic"
       font = @font || Glyphic.default
       value = value.to_s
       warn_of_missing_characters(font, value) unless value.ascii_only? || @warned_of_characters
       scale = @font_size ? @font_size.to_f / font.line_height : 1.0
       spacing = @text_leading ? @text_leading / (font.line_height * scale) : 1.0
-      if scale == 1.0 && @text_align == [:left, :top] && translation_only? && width.nil?
+      if scale == 1.0 && @text_align == [:left, :top] && translation_only? && width.nil? && outline.nil?
         return blit(rendered_text(font, value, scale, color, spacing), x + @matrix[4], y + @matrix[5]) if @blend_mode != :blend
 
         font.draw(@canvas, x + @matrix[4], y + @matrix[5], value, color: color, line_spacing: spacing)
         return
       end
-      image = rendered_text(font, value, scale, color, spacing, width && width / scale)
+      edge = outline ? [((outline_width || font.line_height * scale / 12) / scale).round, 1].max : 0
+      image = rendered_text(font, value, scale, color, spacing, width && width / scale, outline, edge)
+      edge = (edge * scale).round
       x += { center: width / 2.0, right: width }.fetch(@text_align[0], 0) if width
-      draw_x = x - (@text_align[0] == :center ? image.width / 2.0 : @text_align[0] == :right ? image.width : 0)
+      draw_x = x - (@text_align[0] == :center ? image.width / 2.0 : @text_align[0] == :right ? image.width - edge : edge)
       draw_y = case @text_align[1]
       when :center then y - image.height / 2.0
-      when :bottom then y - image.height
-      when :baseline then y - (@font || Glyphic.default).ascent * scale
-      else y
+      when :bottom then y - image.height + edge
+      when :baseline then y - (@font || Glyphic.default).ascent * scale - edge
+      else y - edge
       end
       draw_image(image, draw_x.round, draw_y.round)
     end
@@ -794,11 +811,12 @@ module Gesso
     end
 
     # Labels rarely change between frames, so keep their images. The oldest ones go when they need too much memory.
-    def rendered_text(font, value, scale, color, spacing, width = nil)
-      key = [font, -value, scale, Tessel::Color.pack(color), spacing, width, @text_align[0]]
+    def rendered_text(font, value, scale, color, spacing, width = nil, outline = nil, edge = 0)
+      key = [font, -value, scale, Tessel::Color.pack(color), spacing, width, @text_align[0], (Tessel::Color.pack(outline) if outline), edge]
       @text_images.fetch(key) do
         value = Glyphic::Layout.lines(value, font, width: width, wrap: :word).join("\n") if width
-        image = font.render(value, color: color, align: @text_align[0], line_spacing: spacing)
+        style = outline ? { outline: outline, outline_width: edge, padding: edge } : {}
+        image = font.render(value, color: color, align: @text_align[0], line_spacing: spacing, **style)
         image = image.scale_nearest([(image.width * scale).round, 1].max, [(image.height * scale).round, 1].max) if scale != 1.0
         @text_images[key] = image
         @text_image_pixels += image.width * image.height
