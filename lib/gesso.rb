@@ -1336,7 +1336,7 @@ module Gesso
     when :headless then Runner::Headless.run(sketch)
     when :window then Runner::Window.run(sketch)
     when :web then Runner::Web.run(sketch, canvas:, pixelated:)
-    else raise ArgumentError, "unknown Gesso runner: #{runner}"
+    else raise ArgumentError, "unknown Gesso runner: #{runner}; use :headless, :window, or :web"
     end
     sketch
   end
