@@ -1,6 +1,7 @@
 #!/usr/bin/env ruby
 # frozen_string_literal: true
 
+require "etc"
 require "optparse"
 require "fileutils"
 require "gesso/auto"
@@ -65,10 +66,13 @@ begin
       rescue LoadError
         abort "gesso: animations need the flipbook gem; install it with: gem install flipbook"
       end
-      writer = File.extname(output).downcase == ".gif" ? Flipbook::GIF::Writer : Flipbook::APNG::Writer
+      gif = File.extname(output).downcase == ".gif"
+      writer = gif ? Flipbook::GIF::Writer : Flipbook::APNG::Writer
       # Many programs show GIF frames that are shorter than a fiftieth of a second much longer.
       delay = 1 / (fps || [sketch.frame_rate, 50].min).to_r
-      writer.open(output, width: sketch.width, height: sketch.height) do |animation|
+      # The colors of a GIF take most of the time. Flipbook looks for those of several frames at a time since 0.6.0.
+      jobs = gif && Gem::Version.new(Flipbook::VERSION) >= Gem::Version.new("0.6.0") ? { jobs: Etc.nprocessors.clamp(1, 8) } : {}
+      writer.open(output, width: sketch.width, height: sketch.height, **jobs) do |animation|
         frames.times { animation.add(sketch.frame, delay:) }
       end
     when ".png", ".jpg", ".jpeg"
