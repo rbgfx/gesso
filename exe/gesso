@@ -5,6 +5,9 @@ require "optparse"
 require "fileutils"
 require "gesso/auto"
 
+# Image processing here is Ruby code, which YJIT often runs in half the time. Ruby 3.3 can turn it on here.
+RubyVM::YJIT.enable if defined?(RubyVM::YJIT) && RubyVM::YJIT.respond_to?(:enable)
+
 USAGE = "usage: gesso render FILE [--frames N] [-o DIR] | run FILE [--backend NAME] [--frames N] [-o DIR]"
 
 command = ARGV.shift
