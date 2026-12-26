@@ -982,6 +982,37 @@ RSpec.describe Gesso do
     expect(total).to eq(-1.5)
   end
 
+  it "finds positions and directions on a curve" do
+    sketch = Gesso::Sketch.new(width: 100, height: 100)
+    curve = [10, 80, 10, 20, 90, 20, 90, 80]
+    expect([0, 0.5, 1].map { |amount| sketch.bezier_point(*curve, amount) }).to eq([[10, 80], [50, 35], [90, 80]])
+    expect([0, 0.5, 1].map { |amount| sketch.degrees(sketch.bezier_angle(*curve, amount)).round(2) }).to eq([-90, 0, 90])
+    line = [10, 10, 10, 10, 90, 90, 90, 90]
+    expect([0, 0.3, 1].map { |amount| sketch.degrees(sketch.bezier_angle(*line, amount)).round(6) }).to eq([45, 45, 45])
+
+    sketch.no_fill
+    sketch.stroke(255)
+    sketch.stroke_weight(3)
+    sketch.bezier(*curve)
+    points = (1..19).map { |step| sketch.bezier_point(*curve, step / 20.0).map(&:round) }
+    expect(points.map { |x, y| sketch.canvas[x, y].last }).to all(be > 100)
+  end
+
+  it "measures text above and below its baseline" do
+    sketch = Gesso::Sketch.new(width: 60, height: 60)
+    default = sketch.text_ascent
+    sketch.text_size(18)
+    expect(sketch.text_ascent).to eq(default * 2)
+    expect(sketch.text_descent).to be_between(0, 18 - sketch.text_ascent)
+
+    sketch.fill(255)
+    sketch.text_align(:left, :baseline)
+    sketch.text("H", 10, 40)
+    rows = (0...60).select { |y| (0...60).any? { |x| sketch.canvas[x, y].last.positive? } }
+    expect(rows.first).to be_within(3).of(40 - sketch.text_ascent)
+    expect(rows.last).to be < 40
+  end
+
   it "scales and aligns text" do
     sketch = Gesso::Sketch.new(width: 40, height: 24)
     sketch.fill(255)
