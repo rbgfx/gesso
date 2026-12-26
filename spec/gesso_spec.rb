@@ -1543,6 +1543,12 @@ RSpec.describe Gesso do
       end
     end
 
+    it "points to -o when only a name is given, and leaves other arguments to the sketch" do
+      sketch = "size 8, 4\nputs ARGV.first\n"
+      expect(gesso("render", "sketch.rb", "a.gif", sketch:)).to eq(["gesso: unexpected argument: a.gif; name the output with -o\n", false, []])
+      expect(gesso("render", "sketch.rb", "blue", sketch:).first(3)).to eq(["blue\n", true, ["out"]])
+    end
+
     it "prints its version" do
       expect(gesso("--version").first(2)).to eq(["#{Gesso::VERSION}\n", true])
     end

@@ -2,6 +2,7 @@
 
 ## [Unreleased]
 
+- Point to `-o` in `gesso render sketch.rb sketch.gif`. The name was ignored.
 - Set the distance between the lines of a text with `text_leading`. Gesso now needs Glyphic 0.7.0 or newer.
 
 ## [0.9.0] - 2026-12-26

@@ -49,6 +49,9 @@ rescue OptionParser::ParseError => error
 end
 path = ARGV.shift
 abort USAGE unless path
+# Other arguments are left to the sketch, which can read ARGV.
+image = ARGV.grep(/\.(png|jpe?g|gif|apng)\z/i).first
+abort "gesso: unexpected argument: #{image}; name the output with -o" if image
 abort "gesso: no such file: #{path}" unless File.file?(path)
 abort "gesso: --frames must be positive" if frames && !frames.positive?
 abort "gesso: --fps must be positive" if fps && !fps.positive?
