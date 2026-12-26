@@ -765,6 +765,27 @@ RSpec.describe Gesso do
       )
     end
 
+    it "mixes large shapes like single pixels" do
+      noise = Random.new(3).bytes(30 * 20 * 4)
+      [false, true].each do |translucent|
+        3.step(noise.bytesize - 1, 4) { |place| noise.setbyte(place, 255) } unless translucent
+        noise.setbyte(403, 9) if translucent
+        %i[add subtract multiply screen lightest darkest difference].each do |mode|
+          whole, single = Array.new(2) do
+            Gesso::Sketch.new(width: 30, height: 20).tap do |sketch|
+              sketch.image(Tessel::Image.from_rgba(30, 20, noise), 0, 0)
+              sketch.blend_mode(mode)
+              sketch.no_stroke
+              sketch.fill(200, 92, 45, 170)
+            end
+          end
+          whole.rect(0, 0, 30, 20)
+          20.times { |y| 30.times { |x| single.rect(x, y, 1, 1) } }
+          expect(whole.canvas.bytes == single.canvas.bytes).to be(true), mode.inspect
+        end
+      end
+    end
+
     it "draws unchanged colors on the empty parts of a layer and adds up light there" do
       layer = Gesso::Sketch.new(width: 40, height: 40).create_graphics(8, 8)
       layer.no_stroke

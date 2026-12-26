@@ -28,9 +28,11 @@ module Gesso
       darkest: ->(below, above, alpha) { above < below ? below - ((below - above) * alpha + 127) / 255 : below },
       difference: ->(below, above, alpha) { ((above - below).abs * alpha + below * (255 - alpha) + 127) / 255 }
     }.freeze
+    # The bytes from which a blend mode changes all pixels at once. Its tables take longer than a few pixels.
+    MIXED_AT_ONCE = 2048
     # Smooth shapes measure how much of a pixel they cover on this number of lines.
     SAMPLES = 4
-    private_constant :Paint, :IMAGE_CACHE_PIXELS, :NOISE_SEEDS, :BLEND_MODES, :SAMPLES
+    private_constant :Paint, :IMAGE_CACHE_PIXELS, :NOISE_SEEDS, :BLEND_MODES, :MIXED_AT_ONCE, :SAMPLES
 
     attr_reader :canvas, :width, :height, :frame_count, :mouse_x, :mouse_y, :mouse_button, :key
 
@@ -75,6 +77,7 @@ module Gesso
       @window_settings = {}
       @title = "gesso"
       @shader_cache = {}
+      @mix_tables = {}
       @prepared_images = {}
       @prepared_pixels = 0
       @text_images = {}
@@ -977,8 +980,35 @@ module Gesso
     def mix_spans(spans, paint)
       color = paint.to_bytes.pack("C4").unpack1("N")
       mixed = Hash.new { |known, pixel| known[pixel] = mix(color, pixel) }
-      replace_pixels(spans) { |bytes| bytes.unpack("N*").map { |pixel| mixed[pixel] }.pack("N*") }
+      replace_pixels(spans) { |bytes| mix_opaque(bytes, paint) || bytes.unpack("N*").map { |pixel| mixed[pixel] }.pack("N*") }
     end
+
+    # Mixes a color with opaque pixels, or returns nil if one is not opaque or if they are too few to be worth it.
+    # Each channel of the result depends only on that of the pixel, so String#tr replaces all of them at once.
+    def mix_opaque(bytes, paint)
+      size = bytes.bytesize
+      return if size < MIXED_AT_ONCE
+
+      opaque = to_integer("\0\0\0\xFF".b * (size / 4))
+      return if to_integer(bytes) & opaque != opaque
+
+      *color, alpha = paint.to_bytes
+      mixed = color.each_with_index.inject(opaque) do |sum, (above, index)|
+        sum | (to_integer(bytes.tr("\0-\xFF".b, mix_table(above, alpha))) & (opaque >> (24 - index * 8)))
+      end
+      Marshal.dump(mixed).byteslice(-size, size)
+    end
+
+    # The results of a blend mode for every channel value, as String#tr reads them.
+    def mix_table(above, alpha)
+      @mix_tables.clear if @mix_tables.length > 1000
+      @mix_tables[[@blend_mode, above, alpha]] ||=
+        Array.new(256) { |below| BLEND_MODES[@blend_mode].call(below, above, alpha) }.pack("C*").gsub(/[\\^-]/n) { |special| "\\#{special}" }
+    end
+
+    # Marshal stores an Integer as its bytes, from the lowest one. The type "l" and the count of 16-bit parts
+    # before the bytes let it load nothing but an Integer.
+    def to_integer(bytes) = Marshal.load("\x04\bl+\x04".b << [bytes.bytesize / 2].pack("V") << bytes)
 
     # Tessel blends a color over many pixels at once, so all rows of the shape go there as one.
     def blend_spans(spans)
