@@ -6,7 +6,7 @@
 - Add `text_ascent` and `text_descent`, the height of text above and below its baseline, for example to draw a box around it.
 - Draw `shader_background` with a simple shader in about half the time.
 - Keep scaled and tinted images between draws. A frame that draws one tinted sprite 60 times takes about an eighth of the time with YJIT.
-- Draw large translucent shapes faster. Over a photo, they take less than half the time.
+- Draw large translucent shapes faster. Over a photo, they take less than half the time. With a `blend_mode` such as `:add`, they take a fifth to a third of it.
 - Add `noise_detail`, which adds finer noise for terrain and clouds, `quadratic_vertex` for curved sides with one control point, and `apply_matrix`.
 - Name the valid values when an option has an unknown one.
 
