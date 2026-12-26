@@ -13,8 +13,8 @@ module Gesso
     Paint = Struct.new(:to_bytes) do
       def blend = to_bytes[3] == 255 ? :copy : :alpha
     end
-    # Four bytes each, so the images of recent labels take at most 16 MB.
-    TEXT_CACHE_PIXELS = 4_194_304
+    # Four bytes each, so the images of recent labels take at most 16 MB, and so do scaled and tinted images.
+    IMAGE_CACHE_PIXELS = 4_194_304
     # Noise adds the seed to the position, and a Float would round the position away next to a larger seed.
     NOISE_SEEDS = 1 << 32
     # Every block mixes a channel of the opaque canvas with the same channel of a color and the opacity of that color.
@@ -30,7 +30,7 @@ module Gesso
     }.freeze
     # Smooth shapes measure how much of a pixel they cover on this number of lines.
     SAMPLES = 4
-    private_constant :Paint, :TEXT_CACHE_PIXELS, :NOISE_SEEDS, :BLEND_MODES, :SAMPLES
+    private_constant :Paint, :IMAGE_CACHE_PIXELS, :NOISE_SEEDS, :BLEND_MODES, :SAMPLES
 
     attr_reader :canvas, :width, :height, :frame_count, :mouse_x, :mouse_y, :mouse_button, :key
 
@@ -74,6 +74,8 @@ module Gesso
       @window_settings = {}
       @title = "gesso"
       @shader_cache = {}
+      @prepared_images = {}
+      @prepared_pixels = 0
       @text_images = {}
       @text_image_pixels = 0
     end
@@ -487,9 +489,9 @@ module Gesso
 
     def image(source, x, y, width = nil, height = nil)
       source = source.canvas if source.is_a?(Sketch)
-      source = source.scale_nearest(width, height) if width && height
+      tint = @tint if @tint != [255, 255, 255, 255]
+      source = prepared(source, width, height, tint) if tint || (width && height)
       x, y = x - source.width / 2.0, y - source.height / 2.0 if @image_mode == :center
-      source = tinted(source) if @tint && @tint != [255, 255, 255, 255]
       draw_image(source, x, y)
     end
 
@@ -667,7 +669,7 @@ module Gesso
         image = image.scale_nearest([(image.width * scale).round, 1].max, [(image.height * scale).round, 1].max) if scale != 1.0
         @text_images[key] = image
         @text_image_pixels += image.width * image.height
-        while @text_image_pixels > TEXT_CACHE_PIXELS
+        while @text_image_pixels > IMAGE_CACHE_PIXELS
           _, oldest = @text_images.shift
           @text_image_pixels -= oldest.width * oldest.height
         end
@@ -783,6 +785,25 @@ module Gesso
     end
 
     def translation_only? = @matrix.first(4) == [1.0, 0.0, 0.0, 1.0]
+
+    # Sketches draw the same pictures in every frame, so the scaled and tinted ones are kept until the source changes.
+    # Strings that share their memory compare at once.
+    def prepared(source, width, height, tint)
+      key = [source.object_id, width, height, tint]
+      bytes = source.bytes
+      known_bytes, output = @prepared_images[key]
+      return output if known_bytes == bytes
+
+      output = width && height ? source.scale_nearest(width, height) : source
+      output = tinted(output) if tint
+      @prepared_pixels += output.width * output.height
+      if @prepared_pixels > IMAGE_CACHE_PIXELS
+        @prepared_images.clear
+        @prepared_pixels = output.width * output.height
+      end
+      @prepared_images[key] = [bytes, output]
+      output
+    end
 
     def tinted(source)
       red, green, blue, alpha = @tint.map.with_index { |level, index| Array.new(256) { |value| (value * level + 127) / 255 << 24 - index * 8 } }
