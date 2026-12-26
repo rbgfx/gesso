@@ -705,6 +705,7 @@ RSpec.describe Gesso do
     sketch.no_stroke
     sketch.rect(6, 6, 2, 2)
     expect([sketch.canvas[4, 4], sketch.canvas[7, 7]]).to eq([[0, 0, 255, 255], [255, 255, 255, 255]])
+    expect(sketch.create_graphics(2, 2) { |new_layer| new_layer.background("#f00") }.canvas[1, 1]).to eq([255, 0, 0, 255])
     expect { sketch.create_graphics(0, 4) }.to raise_error(ArgumentError, "size must be positive")
   end
 

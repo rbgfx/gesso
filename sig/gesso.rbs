@@ -37,7 +37,7 @@ module Gesso
     def load_pixels: () -> Array[Numeric]
     def update_pixels: () -> untyped
     def filter: ((Symbol | String) name, *untyped arguments, **untyped options) -> untyped
-    def create_graphics: (Integer width, Integer height) -> Sketch
+    def create_graphics: (Integer width, Integer height) ?{ (Sketch layer) -> untyped } -> Sketch
     def full_screen: (?boolish enabled) -> untyped
     def cursor: () -> untyped
     def no_cursor: () -> untyped

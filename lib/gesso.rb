@@ -659,6 +659,7 @@ module Gesso
       Sketch.new(width: 1, height: 1, seed: @noise_seed).tap do |layer|
         layer.size(width, height)
         layer.noise_detail(*@noise_detail)
+        yield layer if block_given?
       end
     end
 
