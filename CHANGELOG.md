@@ -4,6 +4,7 @@
 
 - Move things along a curve with `bezier_point` and `bezier_angle`, which return a position on the curve and the direction there.
 - Add `text_ascent` and `text_descent`, the height of text above and below its baseline, for example to draw a box around it.
+- Draw `shader_background` with a simple shader in about half the time.
 
 ## [0.8.0] - 2026-12-26
 

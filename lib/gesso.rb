@@ -111,8 +111,9 @@ module Gesso
       end)
       buffer = "\0".b * (@width * @height * 4)
       shader.render(buffer, @width, @height, time: millis / 1000.0, mouse: [@mouse_x.to_f, (@height - @mouse_y).to_f, 0.0, 0.0])
-      # rlsl writes BGRA, which reads as ARGB in little-endian integers.
-      rgba = buffer.unpack("V*").map { |argb| (argb << 8 & 0xffffffff) | argb >> 24 }.pack("N*")
+      # rlsl writes opaque BGRA, which reads as ARGB in little-endian integers. One byte further, big-endian
+      # ARGB reads as RGBA with the alpha of the next pixel, which is the same.
+      rgba = buffer.unpack("V*").pack("N*").byteslice(1..) << 255
       @canvas = Tessel::Image.from_rgba(@width, @height, rgba)
     end
     def key_pressed(&block) = @handlers[:key_pressed] << block
