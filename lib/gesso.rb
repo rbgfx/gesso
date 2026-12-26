@@ -1120,7 +1120,8 @@ module Gesso
           line += 1
         end
       end
-      lines.each_value(&:sort!)
+      # Most lines have two crossings, and swapping those allocates nothing.
+      lines.each_value { |ends| ends.length > 2 ? ends.sort! : ends[0] > ends[1] && ends.reverse! }
       paint_lines(lines, @fill)
     end
 
@@ -1189,7 +1190,7 @@ module Gesso
     # Paints between each pair of positions of a line. The covered part of a pixel sets its opacity.
     def paint_lines(lines, paint)
       red, green, blue, = paint.to_bytes
-      colors = Hash.new { |known, opacity| known[opacity] = [red, green, blue, opacity] }
+      colors = Hash.new { |known, opacity| known[opacity] = [red, green, blue, opacity].pack("C4").freeze }
       mixed = [] if @blend_mode != :blend
       row = nil
       # Where the covered part of a row grows or shrinks. One hash serves all rows, because sketches would allocate thousands.
