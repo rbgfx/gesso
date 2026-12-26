@@ -233,7 +233,7 @@ end
 
 The rectangle follows `translate` and `scale`. In a canvas that is turned by other than quarter turns, `clip` raises an `ArgumentError`.
 
-The built-in font has the letters of European languages. `text_font` takes the path of a font file, or with Glyphic 0.7.0 or newer the name of an installed font, for example for Japanese text:
+The built-in font has the letters of European languages. `text_font` takes the path of a font file, or the name of an installed font, for example for Japanese text:
 
 ~~~ruby
 setup do
@@ -476,7 +476,7 @@ end
 | Input | `mouse_x`, `mouse_y`, `pmouse_x`, `pmouse_y`, `mouse_pressed?`, `mouse_button`, `key`, `key_pressed?`, and the handlers `mouse_pressed`, `mouse_released`, `mouse_moved`, `mouse_dragged`, `mouse_wheel`, `key_pressed`, `key_released` |
 | Shapes | `point`, `line`, `rect`, `square`, `circle`, `ellipse`, `triangle`, `quad`, `arc`, `bezier`, `bezier_point`, `bezier_angle`, `begin_shape`, `vertex`, `bezier_vertex`, `quadratic_vertex`, `curve_vertex`, `begin_contour`, `end_contour`, `end_shape` |
 | Style | `background`, `fill`, `no_fill`, `stroke`, `no_stroke`, `stroke_weight`, `stroke_cap`, `stroke_join`, `rect_mode`, `ellipse_mode`, `color_mode`, `color`, `lerp_color`, `linear_gradient`, `radial_gradient`, `blend_mode`, `clip`, `smooth`, `no_smooth` |
-| Text | `text`, `text_size`, `text_align`, `text_width`, `text_ascent`, `text_descent`, `text_font` |
+| Text | `text`, `text_size`, `text_align`, `text_leading`, `text_width`, `text_ascent`, `text_descent`, `text_font` |
 | Images | `load_image`, `image`, `image_mode`, `tint`, `no_tint`, `create_graphics`, `filter`, `get`, `set`, `load_pixels`, `pixels`, `update_pixels`, `save`, `save_gif`, `gif_frames_remaining`, `shader_background` |
 | Transforms | `translate`, `rotate`, `scale`, `shear_x`, `shear_y`, `apply_matrix`, `push`, `pop`, `reset_matrix` |
 | Numbers | `random`, `random_gaussian`, `random_seed`, `noise`, `noise_seed`, `noise_detail`, `map`, `lerp`, `constrain`, `dist`, `degrees`, `radians` |

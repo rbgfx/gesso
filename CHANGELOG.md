@@ -1,5 +1,9 @@
 # Changelog
 
+## [Unreleased]
+
+- Set the distance between the lines of a text with `text_leading`. Gesso now needs Glyphic 0.7.0 or newer.
+
 ## [0.9.0] - 2026-12-26
 
 - Choose an installed font by its name, as in `text_font "Hiragino Sans"`, with Glyphic 0.7.0 or newer, and warn once about characters that the font does not have. Japanese text without a font became `???` silently.

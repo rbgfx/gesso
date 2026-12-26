@@ -1174,6 +1174,26 @@ RSpec.describe Gesso do
     expect { sketch.text_align(:middle) }.to raise_error(ArgumentError)
   end
 
+  it "sets the distance between lines" do
+    tops = lambda do |leading, *arguments, size: nil, align: %i[left top]|
+      sketch = Gesso::Sketch.new(width: 80, height: 120)
+      sketch.fill(255)
+      sketch.text_size(size) if size
+      sketch.text_align(*align)
+      sketch.text_leading(leading) if leading
+      sketch.text(*arguments)
+      rows = (0...120).select { |y| (0...80).any? { |x| sketch.canvas[x, y].last.positive? } }
+      rows.select { |y| !rows.include?(y - 1) }
+    end
+
+    expect(tops.call(30, "H\nH\nH", 5, 5).each_cons(2).map { |a, b| b - a }).to eq([30, 30])
+    expect(tops.call(40, "H\nH", 5, 5, size: 18).each_cons(2).map { |a, b| b - a }).to eq([40])
+    expect(tops.call(25, "H H", 5, 5, 8).each_cons(2).map { |a, b| b - a }).to eq([25])
+    expect(tops.call(30, "H\nH", 40, 60, align: %i[center center]).sum / 2).to be_within(4).of(60)
+    expect(tops.call(nil, "H\nH", 5, 5).each_cons(2).map { |a, b| b - a }).to eq([Glyphic.default.line_height])
+    expect { Gesso::Sketch.new.text_leading(0) }.to raise_error(ArgumentError, "text leading must be positive")
+  end
+
   it "breaks text into lines of a width and aligns each line" do
     require "glyphic"
     size = Glyphic.default.line_height * 2

@@ -713,13 +713,14 @@ module Gesso
       value = value.to_s
       warn_of_missing_characters(font, value) unless value.ascii_only? || @warned_of_characters
       scale = @font_size ? @font_size.to_f / font.line_height : 1.0
+      spacing = @text_leading ? @text_leading / (font.line_height * scale) : 1.0
       if scale == 1.0 && @text_align == [:left, :top] && translation_only? && width.nil?
-        return blit(rendered_text(font, value, scale, color), x + @matrix[4], y + @matrix[5]) if @blend_mode != :blend
+        return blit(rendered_text(font, value, scale, color, spacing), x + @matrix[4], y + @matrix[5]) if @blend_mode != :blend
 
-        font.draw(@canvas, x + @matrix[4], y + @matrix[5], value, color: color)
+        font.draw(@canvas, x + @matrix[4], y + @matrix[5], value, color: color, line_spacing: spacing)
         return
       end
-      image = rendered_text(font, value, scale, color, width && width / scale)
+      image = rendered_text(font, value, scale, color, spacing, width && width / scale)
       x += { center: width / 2.0, right: width }.fetch(@text_align[0], 0) if width
       draw_x = x - (@text_align[0] == :center ? image.width / 2.0 : @text_align[0] == :right ? image.width : 0)
       draw_y = case @text_align[1]
@@ -730,7 +731,7 @@ module Gesso
       end
       draw_image(image, draw_x.round, draw_y.round)
     end
-    # Takes the path of a font file, or with Glyphic 0.7.0 or newer the name of an installed font.
+    # Takes the path of a font file, or the name of an installed font.
     def text_font(path, size: nil)
       require "glyphic"
       @font_size = size.to_f if size
@@ -747,6 +748,12 @@ module Gesso
       size = Float(size)
       raise ArgumentError, "text size must be positive" unless size.positive?
       @font_size = size
+    end
+    # The distance in pixels from one line of a text to the next. Without it, the font decides.
+    def text_leading(distance)
+      distance = Float(distance)
+      raise ArgumentError, "text leading must be positive" unless distance.finite? && distance.positive?
+      @text_leading = distance
     end
     def text_width(value)
       require "glyphic"
@@ -787,11 +794,11 @@ module Gesso
     end
 
     # Labels rarely change between frames, so keep their images. The oldest ones go when they need too much memory.
-    def rendered_text(font, value, scale, color, width = nil)
-      key = [font, -value, scale, Tessel::Color.pack(color), width, @text_align[0]]
+    def rendered_text(font, value, scale, color, spacing, width = nil)
+      key = [font, -value, scale, Tessel::Color.pack(color), spacing, width, @text_align[0]]
       @text_images.fetch(key) do
         value = Glyphic::Layout.lines(value, font, width: width, wrap: :word).join("\n") if width
-        image = render_lines(font, value, color)
+        image = font.render(value, color: color, align: @text_align[0], line_spacing: spacing)
         image = image.scale_nearest([(image.width * scale).round, 1].max, [(image.height * scale).round, 1].max) if scale != 1.0
         @text_images[key] = image
         @text_image_pixels += image.width * image.height
@@ -800,15 +807,6 @@ module Gesso
           @text_image_pixels -= oldest.width * oldest.height
         end
         image
-      end
-    end
-
-    def render_lines(font, value, color)
-      return font.render(value, color: color) if @text_align[0] == :left || !value.include?("\n")
-
-      width, height = font.measure(value)
-      Tessel::Image.new(width, height).tap do |image|
-        font.draw_text_box(image, x: 0, y: 0, width: width, text: value, color: color, align: @text_align[0], wrap: :word)
       end
     end
 
