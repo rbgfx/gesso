@@ -89,8 +89,10 @@ begin
       writer = gif ? Flipbook::GIF::Writer : Flipbook::APNG::Writer
       # Many programs show GIF frames that are shorter than a fiftieth of a second much longer.
       delay = 1 / (fps || [sketch.frame_rate, 50].min).to_r
-      # The colors of a GIF take most of the time. Flipbook looks for those of several frames at a time since 0.6.0.
-      jobs = gif && Gem::Version.new(Flipbook::VERSION) >= Gem::Version.new("0.6.0") ? { jobs: Etc.nprocessors.clamp(1, 8) } : {}
+      # Encoding takes most of the time. Flipbook does it in several processes since 0.6.0, but this made
+      # an APNG with small changes slower before 0.11.0, the first version with Flipbook.info.
+      parallel = gif ? Gem::Version.new(Flipbook::VERSION) >= Gem::Version.new("0.6.0") : Flipbook.respond_to?(:info)
+      jobs = parallel ? { jobs: Etc.nprocessors.clamp(1, 8) } : {}
       writer.open(output, width: sketch.width, height: sketch.height, **jobs) do |animation|
         frames.times { animation.add(sketch.frame, delay:) }
       end
