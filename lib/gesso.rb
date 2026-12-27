@@ -80,7 +80,11 @@ module Gesso
     MIXED_AT_ONCE = 2048
     # Smooth shapes measure how much of a pixel they cover on this number of lines.
     SAMPLES = 4
-    private_constant :Paint, :Gradient, :IMAGE_CACHE_PIXELS, :NOISE_SEEDS, :BLEND_MODES, :SHAPE_KINDS, :MIXED_AT_ONCE, :SAMPLES
+    # A curve far larger than the canvas would otherwise need millions of points.
+    CURVE_POINTS = 10_000
+    # Lines are cut off this many pixels outside of the canvas.
+    FAR_OUTSIDE = 10_000
+    private_constant :CURVE_POINTS, :FAR_OUTSIDE, :Paint, :Gradient, :IMAGE_CACHE_PIXELS, :NOISE_SEEDS, :BLEND_MODES, :SHAPE_KINDS, :MIXED_AT_ONCE, :SAMPLES
 
     attr_reader :canvas, :width, :height, :frame_count, :mouse_x, :mouse_y, :mouse_button, :key
 
@@ -395,7 +399,7 @@ module Gesso
         next [[corner_x, corner_y]] if radius.zero?
 
         cx, cy = corner_x + across * radius, corner_y + down * radius
-        count = [(radius * [Math.hypot(a, b), Math.hypot(c, d)].max / 2).ceil, 8].max
+        count = [(radius * [Math.hypot(a, b), Math.hypot(c, d)].max / 2).ceil, 8].max.clamp(nil, CURVE_POINTS)
         (0..count).map { |step| angle = (quarter - 1 + step.fdiv(count)) * Math::PI / 2; [cx + Math.cos(angle) * radius, cy + Math.sin(angle) * radius] }
       end
       polygon(points)
@@ -422,12 +426,12 @@ module Gesso
       if @smooth
         a, b, c, d = @matrix
         # Keeps the edges within an eighth of a pixel of the ellipse.
-        count = [(2 * Math::PI * Math.sqrt([rx * Math.hypot(a, b), ry * Math.hypot(c, d)].max)).ceil, 16].max
+        count = [(2 * Math::PI * Math.sqrt([rx * Math.hypot(a, b), ry * Math.hypot(c, d)].max)).ceil, 16].max.clamp(nil, CURVE_POINTS)
         return polygon(count.times.map { |index| angle = index * 2 * Math::PI / count; [cx + Math.cos(angle) * rx, cy + Math.sin(angle) * ry] })
       end
       unless @matrix == [1.0, 0.0, 0.0, 1.0, 0.0, 0.0]
         a, b, c, d = @matrix
-        count = [(Math::PI * [rx, ry].max * [Math.hypot(a, b), Math.hypot(c, d), 1.0].max).ceil, 16].max
+        count = [(Math::PI * [rx, ry].max * [Math.hypot(a, b), Math.hypot(c, d), 1.0].max).ceil, 16].max.clamp(nil, CURVE_POINTS)
         return polygon(count.times.map { |index| angle = index * 2 * Math::PI / count; [cx + Math.cos(angle) * rx, cy + Math.sin(angle) * ry] })
       end
       spans = ([(y).floor, 0].max..[(y + height).ceil, @height - 1].min).filter_map do |row|
@@ -556,7 +560,7 @@ module Gesso
     def arc(x, y, width, height, start_angle, stop_angle, mode = :chord)
       mode = mode.to_sym
       raise ArgumentError, "arc mode must be :open, :chord, or :pie" unless %i[open chord pie].include?(mode)
-      count = [(stop_angle - start_angle).abs * [width, height].max / 4, 8].max.to_i
+      count = [(stop_angle - start_angle).abs * [width, height].max / 4, 8].max.to_i.clamp(nil, CURVE_POINTS)
       points = (0..count).map do |index|
         angle = start_angle + (stop_angle - start_angle) * index.to_f / count
         [x + Math.cos(angle) * width / 2, y + Math.sin(angle) * height / 2]
@@ -637,6 +641,8 @@ module Gesso
 
       source = source.canvas if source.is_a?(Sketch)
       tint = @tint if @tint != [255, 255, 255, 255]
+      return image_beyond_canvas(source, x, y, width, height, tint, part) if width && height && width.positive? && width * height > IMAGE_CACHE_PIXELS
+
       source = prepared(source, width, height, tint, part) if tint || (width && height) || part.any?
       x, y = x - source.width / 2.0, y - source.height / 2.0 if @image_mode == :center
       draw_image(source, x, y)
@@ -950,7 +956,7 @@ module Gesso
     def bezier_points(first, control1, control2, last)
       a, b, c, d = @matrix
       length = [first, control1, control2, last].each_cons(2).sum { |from, to| dist(*from, *to) }
-      count = [(length * [Math.hypot(a, b), Math.hypot(c, d)].max / 4).ceil, 8].max
+      count = [(length * [Math.hypot(a, b), Math.hypot(c, d)].max / 4).ceil, 8].max.clamp(nil, CURVE_POINTS)
       (0..count).map do |index|
         bezier_position(first, control1, control2, last, index.to_f / count)
       end
@@ -992,6 +998,20 @@ module Gesso
       red, green, blue, alpha = @tint.map.with_index { |level, index| Array.new(256) { |value| (value * level + 127) / 255 << 24 - index * 8 } }
       pixels = source.bytes.unpack("N*").map { |pixel| red[pixel >> 24] | green[pixel >> 16 & 255] | blue[pixel >> 8 & 255] | alpha[pixel & 255] }
       Tessel::Image.from_rgba(source.width, source.height, pixels.pack("N*"))
+    end
+
+    # Looks up only the pixels on the canvas. An enlarged copy would need the memory for all of them.
+    def image_beyond_canvas(source, x, y, width, height, tint, part)
+      source = prepared(source, nil, nil, tint, part) if tint || part.any?
+      return if source.width.zero? || source.height.zero?
+
+      x, y = x - width / 2.0, y - height / 2.0 if @image_mode == :center
+      matrix = @matrix
+      translate(x, y)
+      scale(width.to_f / source.width, height.to_f / source.height)
+      draw_image(source, 0, 0)
+    ensure
+      @matrix = matrix if matrix
     end
 
     def draw_image(source, x, y)
@@ -1398,7 +1418,7 @@ module Gesso
     # Collects the pixels of a whole path first so that a translucent stroke covers each pixel once.
     # A span is the integer left * width + right, because a sketch of many outlines would allocate millions of arrays.
     def stroke_segments(segments)
-      segments = dashes(segments) if @stroke_dash
+      segments = @stroke_dash ? dashes(segments) : near_canvas(segments)
       return stroke_smoothly(segments) if @smooth
 
       radius = @stroke_weight / 2.0
@@ -1430,6 +1450,29 @@ module Gesso
       mix_spans(mixed, @stroke) if mixed
     end
 
+    def near_canvas(segments)
+      return segments if segments.all? { |(x1, y1), (x2, y2)| x1.abs < FAR_OUTSIDE && y1.abs < FAR_OUTSIDE && x2.abs < FAR_OUTSIDE && y2.abs < FAR_OUTSIDE }
+
+      segments.filter_map do |first, last|
+        part = visible_part(first, last)
+        part&.map { |share| first.zip(last).map { |from, to| from + (to - from) * share } }
+      end
+    end
+
+    # The shares of a segment where it enters and leaves the canvas and a wide border around it, or nil if it never does.
+    def visible_part(first, last)
+      border = FAR_OUTSIDE + @stroke_weight
+      from, to = 0.0, 1.0
+      first.zip(last, [@width, @height]) do |start, finish, size|
+        next if start.between?(-border, size + border) && finish.between?(-border, size + border)
+        return if start == finish
+
+        near, far = [-border, size + border].map { |edge| (edge - start) / (finish - start).to_f }.minmax
+        from, to = [from, near].max, [to, far].min
+      end
+      [from, to] if from <= to
+    end
+
     # Cuts the segments into dashes, which go on around the corners of a path.
     def dashes(segments)
       position = 0.0
@@ -1442,7 +1485,10 @@ module Gesso
 
         start = position
         position += length
-        dash_ends(start, position).map do |ends|
+        part = visible_part(first, last)
+        next [] unless part
+
+        dash_ends(*part.map { |share| start + length * share }).map do |ends|
           ends.map { |distance| first.zip(last).map { |from, to| from + (to - from) * (distance - start) / length } }
         end
       end
@@ -1523,7 +1569,7 @@ module Gesso
 
     def ellipse_outline(cx, cy, rx, ry)
       # Keeps the outline within a quarter pixel of the ellipse.
-      count = [(Math::PI * Math.sqrt(2 * [rx, ry].max)).ceil, 32].max
+      count = [(Math::PI * Math.sqrt(2 * [rx, ry].max)).ceil, 32].max.clamp(nil, CURVE_POINTS)
       points = count.times.map { |index| angle = index * 2 * Math::PI / count; [cx + Math.cos(angle) * rx, cy + Math.sin(angle) * ry] }
       stroke_segments(points.each_cons(2).to_a << [points[-1], points[0]])
     end

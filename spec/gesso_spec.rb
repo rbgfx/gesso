@@ -1749,4 +1749,64 @@ RSpec.describe Gesso do
     sketch.frame
     expect(sketch.instance_variable_get(:@shader_cache).fetch(:gradient)).to equal(shader)
   end
+
+  it "draws shapes that go on far outside of the canvas" do
+    far = 1_000_000_000
+    frame_of = lambda do |distance, smoothness|
+      sketch = Gesso::Sketch.new(width: 40, height: 30)
+      sketch.instance_eval do
+        draw do
+          background 0
+          smooth smoothness
+          stroke 255
+          fill 200, 0, 0
+          line 0, 5, distance, 5
+          line 3, -distance, 3, distance
+          no_stroke
+          rect 10, 10, distance, distance, 5
+          fill 0, 0, 200
+          triangle 20, 20, 20 + distance, 20, 20, 20 + distance
+        end
+      end
+      sketch.frame.bytes
+    end
+    [true, false].each { |smooth| expect(frame_of.call(far, smooth) == frame_of.call(200, smooth)).to be(true) }
+
+    sketch = Gesso::Sketch.new(width: 40, height: 30)
+    tiles = Tessel::Image.new(2, 2, fill: "#ff0000").tap { |image| image[1, 1] = "#0000ff" }
+    sketch.instance_eval do
+      draw do
+        background 0
+        image tiles, -far, -far, 2 * far, 2 * far
+        stroke 255
+        stroke_dash 4, 4
+        line(-far, 7, far, 7)
+        no_fill
+        bezier 0, 20, far, 20, far, 25, 0, 25
+        circle 20, 20 + far, far
+      end
+    end
+    frame = sketch.frame
+    expect([frame[1, 0], frame[1, 14]]).to eq([[0, 0, 255, 255]] * 2)
+    expect((0...40).count { |x| frame[x, 7] == [255] * 4 }).to be_between(16, 24)
+    expect([frame[5, 20], frame[5, 25], frame[20, 20]]).to all(eq([255] * 4))
+  end
+
+  it "keeps the tint, the mode, and the part of an image larger than the canvas" do
+    sheet = Tessel::Image.new(4, 2, fill: "#ffffff")
+    sheet.fill_rect(2, 0, 2, 2, "#ff0000")
+    sketch = Gesso::Sketch.new(width: 40, height: 30)
+    sketch.instance_eval do
+      draw do
+        background 0
+        image_mode :center
+        tint 255, 100, 100
+        image sheet, 20, 15, 5000, 5000, 1, 0, 2, 2
+        no_tint
+        point 0, 0
+      end
+    end
+    frame = sketch.frame
+    expect([frame[19, 15], frame[20, 15]]).to eq([[255, 100, 100, 255], [255, 0, 0, 255]])
+  end
 end
