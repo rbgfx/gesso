@@ -842,7 +842,8 @@ module Gesso
       return if missing.empty?
 
       @warned_of_characters = true
-      warn "Gesso has no letter shapes for #{missing.first(10).join(" ")}; choose a font with these characters with text_font."
+      search = " Find one with: glyphic fonts --for '#{missing.first(10).join}'" if Glyphic.respond_to?(:system_fonts)
+      warn "Gesso has no letter shapes for #{missing.first(10).join(" ")}; choose a font with these characters with text_font.#{search}"
     end
 
     # Labels rarely change between frames, so keep their images. The oldest ones go when they need too much memory.

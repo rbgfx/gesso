@@ -1097,7 +1097,7 @@ RSpec.describe Gesso do
   it "warns once about characters that the font does not have" do
     sketch = Gesso::Sketch.new(width: 80, height: 20)
     expect { sketch.text("Tokyo\n2", 0, 0) }.not_to output.to_stderr
-    expect { 2.times { sketch.text("売上 2", 0, 0) } }.to output("Gesso has no letter shapes for 売 上; choose a font with these characters with text_font.\n").to_stderr
+    expect { 2.times { sketch.text("売上 2", 0, 0) } }.to output(/\AGesso has no letter shapes for 売 上; choose a font with these characters with text_font\.( Find one with: glyphic fonts --for '売上')?\n\z/).to_stderr
   end
 
   describe "gradients" do
