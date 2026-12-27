@@ -1035,6 +1035,48 @@ RSpec.describe Gesso do
     expect((0...20).select { |y| sketch.get(10, y)[3].positive? }).to eq([*3..12])
   end
 
+  it "returns the outlines of the letters where text draws them" do
+    require "glyphic"
+    sketch = Gesso::Sketch.new(width: 100, height: 100)
+    unless Glyphic.const_defined?(:Contours)
+      expect { sketch.text_contours("A", 0, 0) }.to raise_error(Gesso::Error, /Glyphic 0\.8\.0/)
+      next
+    end
+
+    sketch.no_stroke
+    [%i[left top], %i[center center], %i[right bottom], %i[left baseline]].each do |align|
+      sketch.text_align(*align)
+      sketch.text_size 21
+      sketch.background 0
+      sketch.fill 255
+      sketch.text "Hi\nj", 50, 50
+      drawn = [*0...100].product([*0...100]).select { |x, y| sketch.get(x, y)[0].positive? }.transpose.map(&:minmax)
+      ends = sketch.text_contours("Hi\nj", 50, 50).flatten(1).transpose.map(&:minmax)
+      expect(ends.flatten).to match(drawn.flat_map { |first, last| [be_within(1).of(first), be_within(1).of(last + 1)] })
+    end
+
+    sketch.text_align
+    outline = sketch.text_contours("l", 0, 0, spacing: 2).first
+    distances = outline.zip(outline.rotate).map { |from, to| Math.hypot(to[0] - from[0], to[1] - from[1]) }
+    expect(distances).to all(be_between(1.3, 2.3))
+    expect { sketch.text_contours("l", 0, 0, spacing: 0) }.to raise_error(ArgumentError, /spacing/)
+  end
+
+  it "draws a shape of contours only" do
+    sketch = Gesso::Sketch.new(width: 12, height: 12)
+    sketch.no_stroke
+    sketch.fill 255
+    sketch.begin_shape
+    [[1, 11], [4, 8]].each do |low, high|
+      sketch.begin_contour
+      [[low, low], [high, low], [high, high], [low, high]].each { |x, y| sketch.vertex x, y }
+      sketch.end_contour
+    end
+    sketch.end_shape
+
+    expect([[2, 2], [5, 5], [9, 9], [11, 11]].map { |x, y| sketch.get(x, y)[3] }).to eq([255, 0, 255, 0])
+  end
+
   describe "SVG files" do
     let(:sketch) { Gesso::Sketch.new(width: 60, height: 40, seed: 1).tap(&:record_svg) }
 

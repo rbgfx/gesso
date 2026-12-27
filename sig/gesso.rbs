@@ -89,6 +89,8 @@ module Gesso
     def text_size: (Numeric size) -> untyped
     def text_leading: (Numeric? distance) -> untyped
     def text_width: (untyped value) -> Numeric
+    # Closed outlines as lists of points.
+    def text_contours: (untyped value, Numeric x, Numeric y, ?spacing: Numeric?) -> Array[Array[[Numeric, Numeric]]]
     def text_ascent: () -> Numeric
     def text_descent: () -> Numeric
 

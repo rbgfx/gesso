@@ -517,6 +517,35 @@ draw do
 end
 ~~~
 
+### Letters as shapes
+
+`text_contours` returns the outlines of the letters in place of drawing them, so a sketch can bend them or put
+something along them. With `spacing:`, the points are about that many pixels apart:
+
+~~~ruby
+require "gesso"
+
+Gesso.run(width: 420, height: 160) do
+  text_font "Georgia", size: 110
+  letters = text_contours("Ruby", 30, 20, spacing: 4)
+
+  draw do
+    background "#0f172a"
+    no_stroke
+    fill "#f472b6"
+    begin_shape
+    letters.each do |points|
+      begin_contour
+      points.each { |x, y| vertex x, y + sin(x / 25.0 + frame_count / 10.0) * 10 }
+      end_contour
+    end
+    end_shape
+  end
+end
+~~~
+
+It needs [Glyphic](https://github.com/rbgfx/glyphic) 0.8.0. Color emoji have no outlines.
+
 ### SVG files
 
 An SVG file stays sharp in any size, for example for a print or a pen plotter. `record_svg`
@@ -549,7 +578,7 @@ drawn up to there becomes one picture. The panel of `gui` is left out.
 | Input | `mouse_x`, `mouse_y`, `pmouse_x`, `pmouse_y`, `mouse_pressed?`, `mouse_button`, `key`, `key_pressed?`, and the handlers `mouse_pressed`, `mouse_released`, `mouse_moved`, `mouse_dragged`, `mouse_wheel`, `key_pressed`, `key_released` |
 | Shapes | `point`, `line`, `rect`, `square`, `circle`, `ellipse`, `triangle`, `quad`, `arc`, `bezier`, `bezier_point`, `bezier_angle`, `begin_shape`, `vertex`, `bezier_vertex`, `quadratic_vertex`, `curve_vertex`, `begin_contour`, `end_contour`, `end_shape` |
 | Style | `background`, `fill`, `no_fill`, `stroke`, `no_stroke`, `stroke_weight`, `stroke_cap`, `stroke_join`, `stroke_dash`, `rect_mode`, `ellipse_mode`, `color_mode`, `color`, `lerp_color`, `linear_gradient`, `radial_gradient`, `blend_mode`, `clip`, `smooth`, `no_smooth` |
-| Text | `text`, `text_size`, `text_align`, `text_leading`, `text_width`, `text_ascent`, `text_descent`, `text_font` |
+| Text | `text`, `text_size`, `text_align`, `text_leading`, `text_width`, `text_ascent`, `text_descent`, `text_font`, `text_contours` |
 | Images | `load_image`, `image`, `image_mode`, `tint`, `no_tint`, `create_graphics`, `filter`, `get`, `set`, `load_pixels`, `pixels`, `update_pixels`, `save`, `record_svg`, `save_gif`, `gif_frames_remaining`, `shader_background` |
 | Transforms | `translate`, `rotate`, `scale`, `shear_x`, `shear_y`, `apply_matrix`, `push`, `pop`, `reset_matrix` |
 | Numbers | `random`, `random_gaussian`, `random_seed`, `noise`, `noise_seed`, `noise_detail`, `map`, `lerp`, `constrain`, `dist`, `degrees`, `radians` |

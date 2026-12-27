@@ -2,6 +2,7 @@
 
 ## [Unreleased]
 
+- Get the outlines of letters with `text_contours`, to bend them or to draw along them. It needs Glyphic 0.8.0.
 - Write SVG files, which stay sharp in any size, with `record_svg` and `save "sketch.svg"`, or with `gesso render sketch.rb -o sketch.svg`.
 - Keep the marks of high letters, such as the ring of `Å`, in text that is centered, wrapped, or outlined.
 - Draw Japanese and Chinese text in columns with `text "...", x, y, vertical: true`. It needs Glyphic 0.8.0.

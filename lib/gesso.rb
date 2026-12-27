@@ -549,6 +549,8 @@ module Gesso
       end_contour
       return @shape = nil if @shape_kind # Its parts are drawn already.
 
+      # A shape can consist of contours only, such as those of text_contours.
+      @shape = @holes.shift if @shape.empty? && @holes.any?
       if close
         polygon(@shape, holes: @holes)
       else
@@ -836,11 +838,47 @@ module Gesso
       font = @font || Glyphic.default
       (font.text_width(value.to_s) * font_scale(font)).round
     end
+    # Returns the outlines of the letters that text draws at the same place, as lists of points. With spacing, the points
+    # are about that far apart, and otherwise as few as the curves need.
+    def text_contours(value, x, y, spacing: nil)
+      require "glyphic"
+      raise Error, "text_contours needs Glyphic 0.8.0 or newer" unless Glyphic.const_defined?(:Contours)
+      raise ArgumentError, "spacing must be positive" if spacing && !spacing.positive?
+
+      font = @font || Glyphic.default
+      scale = font_scale(font)
+      style = { line_spacing: @text_leading ? @text_leading / (font.line_height * scale) : 1.0 }
+      width, height = font.measure(value.to_s, **style)
+      left = { left: 0, center: width / 2.0, right: width }[@text_align[0]]
+      up = { top: 0, center: height / 2.0, bottom: height, baseline: font.ascent }[@text_align[1]]
+      letters = font.draw_text_box(Glyphic::Contours.new, x: 0, y: 0, width: width, text: value.to_s, wrap: nil, align: @text_align[0], **style)
+      contours = letters.map { |points| points.map { |right, down| [x + (right - left) * scale, y + (down - up) * scale] } }
+      spacing ? contours.map { |points| evenly_spaced(points, spacing) } : contours
+    end
     # The height of the text above and below its baseline.
     def text_ascent = font_measure(:ascent)
     def text_descent = font_measure(:descent)
 
     private
+
+    # Walks around a closed outline.
+    def evenly_spaced(points, spacing)
+      sides = points.zip(points.rotate).map { |from, to| [from, to, Math.hypot(to[0] - from[0], to[1] - from[1])] }
+      length = sides.sum(&:last)
+      count = [(length / spacing).round, 3].max
+      side = 0
+      passed = 0.0
+      Array.new(count) do |index|
+        place = length * index / count
+        while side < sides.length - 1 && passed + sides[side][2] <= place
+          passed += sides[side][2]
+          side += 1
+        end
+        from, to, size = sides[side]
+        share = size.zero? ? 0 : (place - passed) / size
+        [from[0] + (to[0] - from[0]) * share, from[1] + (to[1] - from[1]) * share]
+      end
+    end
 
     def font_measure(name)
       require "glyphic"
