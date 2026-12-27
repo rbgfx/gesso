@@ -288,6 +288,24 @@ Gesso.run(width: 320, height: 200) do
 end
 ~~~
 
+With Glyphic 0.8.0 or newer, `vertical: true` writes Japanese and Chinese text in columns from top to bottom, which follow each other from right to left. The last argument is then the height of the columns:
+
+~~~ruby
+Gesso.run(width: 200, height: 360) do
+  setup do
+    smooth
+    text_font "Hiragino Mincho ProN", size: 28
+  end
+
+  draw do
+    background 250
+    fill 30
+    text_align :right
+    text "古池や蛙飛びこむ水の音", 180, 20, 320, vertical: true
+  end
+end
+~~~
+
 `begin_shape` with a kind draws a part for every few vertices. The kinds are `:points`, `:lines`, `:triangles`, `:triangle_strip`, `:triangle_fan`, `:quads`, and `:quad_strip`. Each part takes the colors that are set at its last vertex:
 
 ~~~ruby

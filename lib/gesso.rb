@@ -754,7 +754,7 @@ module Gesso
 
     # A width breaks the text into lines between its words, and aligns them in a box that starts at x.
     # An outline in another color keeps the text readable on any picture.
-    def text(value, x, y, width = nil, color: @fill, outline: nil, outline_width: nil)
+    def text(value, x, y, width = nil, color: @fill, outline: nil, outline_width: nil, vertical: false)
       raise ArgumentError, "outline_width needs a color for the outline" if outline_width && !outline
       raise ArgumentError, "outline_width must be positive" if outline_width && !outline_width.positive?
 
@@ -763,17 +763,19 @@ module Gesso
       value = value.to_s
       warn_of_missing_characters(font, value) unless value.ascii_only? || @warned_of_characters
       scale = font_scale(font)
-      spacing = @text_leading ? @text_leading / (font.line_height * scale) : 1.0
-      if scale == 1.0 && @text_align == [:left, :top] && translation_only? && width.nil? && outline.nil?
+      raise ArgumentError, "vertical text needs Glyphic 0.8.0 or newer" if vertical && !font.respond_to?(:render_vertical)
+
+      spacing = @text_leading ? @text_leading / (font.line_height * scale) : (vertical ? 1.4 : 1.0)
+      if scale == 1.0 && @text_align == [:left, :top] && translation_only? && width.nil? && outline.nil? && !vertical
         return blit(rendered_text(font, value, scale, color, spacing), x + @matrix[4], y + @matrix[5]) if @blend_mode != :blend
 
         font.draw(@canvas, x + @matrix[4], y + @matrix[5], value, color: color, line_spacing: spacing)
         return
       end
       edge = outline ? [((outline_width || font.line_height * scale / 12) / scale).round, 1].max : 0
-      image = rendered_text(font, value, scale, color, spacing, width && width / scale, outline, edge)
+      image = rendered_text(font, value, scale, color, spacing, width && width / scale, outline, edge, vertical)
       edge = (edge * scale).round
-      x += { center: width / 2.0, right: width }.fetch(@text_align[0], 0) if width
+      x += { center: width / 2.0, right: width }.fetch(@text_align[0], 0) if width && !vertical
       draw_x = x - (@text_align[0] == :center ? image.width / 2.0 : @text_align[0] == :right ? image.width - edge : edge)
       draw_y = case @text_align[1]
       when :center then y - image.height / 2.0
@@ -859,12 +861,16 @@ module Gesso
     end
 
     # Labels rarely change between frames, so keep their images. The oldest ones go when they need too much memory.
-    def rendered_text(font, value, scale, color, spacing, width = nil, outline = nil, edge = 0)
-      key = [font, -value, scale, Tessel::Color.pack(color), spacing, width, @text_align[0], (Tessel::Color.pack(outline) if outline), edge]
+    def rendered_text(font, value, scale, color, spacing, width = nil, outline = nil, edge = 0, vertical = false)
+      key = [font, -value, scale, Tessel::Color.pack(color), spacing, width, @text_align[0], (Tessel::Color.pack(outline) if outline), edge, vertical]
       @text_images.fetch(key) do
-        value = Glyphic::Layout.lines(value, font, width: width, wrap: :word).join("\n") if width
+        value = Glyphic::Layout.lines(value, font, width: width, wrap: :word).join("\n") if width && !vertical
         style = outline ? { outline: outline, outline_width: edge, padding: edge } : {}
-        image = font.render(value, color: color, align: @text_align[0], line_spacing: spacing, **style)
+        image = if vertical
+          font.render_vertical(value, color: color, height: width&.floor, line_spacing: spacing, **style)
+        else
+          font.render(value, color: color, align: @text_align[0], line_spacing: spacing, **style)
+        end
         image = image.scale_nearest([(image.width * scale).round, 1].max, [(image.height * scale).round, 1].max) if scale != 1.0
         @text_images[key] = image
         @text_image_pixels += image.width * image.height

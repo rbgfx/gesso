@@ -1003,6 +1003,24 @@ RSpec.describe Gesso do
     end
   end
 
+  it "writes columns of text from the side that text_align names" do
+    skip "needs Glyphic 0.8" unless Glyphic.default.respond_to?(:render_vertical)
+
+    edges = lambda do |align, *arguments, **options|
+      sketch = Gesso::Sketch.new(width: 100, height: 100)
+      sketch.text_align(align)
+      sketch.text("AB\nAB", 50, 20, *arguments, vertical: true, **options)
+      painted = sketch.canvas.bytes.unpack("N*").each_index.reject { |index| sketch.canvas.bytes.getbyte(index * 4 + 3).zero? }
+      [painted.map { |index| index % 100 }.minmax, painted.map { |index| index / 100 }.minmax].flatten
+    end
+    left, right = edges.call(:left), edges.call(:right)
+    expect([left[0], right[1]]).to match([be_between(50, 54), be_between(44, 49)])
+    expect(left[2]).to be_between(20, 22)
+    # A height of one letter breaks each column into two.
+    expect(edges.call(:left, 8)[1]).to be > left[1]
+    expect(edges.call(:left, outline: "#f00")).to match([left[0] - 1, left[1] + 1, left[2] - 1, left[3] + 1])
+  end
+
   it "keeps a large ellipse fill inside its outline" do
     sketch = Gesso::Sketch.new(width: 820, height: 820)
     sketch.background(0)

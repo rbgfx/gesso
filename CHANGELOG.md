@@ -2,6 +2,7 @@
 
 ## [Unreleased]
 
+- Draw Japanese and Chinese text in columns with `text "...", x, y, vertical: true`. It needs Glyphic 0.8.0.
 - Write an APNG with `gesso render … -o sketch.apng` in several processes, which takes about a quarter less time. It needs Flipbook 0.11.0.
 - Draw text of loaded fonts in its real size. Fonts whose lines are taller than their letters, such as Menlo or Noto Sans, came out smaller than `size:` and with missing strokes, and `text_size` stretched the pixels. Such text gets wider than before.
 - Take several fonts in `text_font`, for example to draw color emoji. It needs Glyphic 0.8.0.
