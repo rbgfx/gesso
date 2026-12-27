@@ -1,7 +1,94 @@
 module Gesso
   VERSION: String
+
+  class Error < StandardError
+  end
+
+  # Runs the block as the body of a sketch and returns the sketch.
+  def self.run: (?width: Integer, ?height: Integer, ?seed: Integer, ?runner: (Symbol | String), ?canvas: String, ?pixelated: bool) { (?) [self: Sketch] -> untyped } -> Sketch
+
   class Sketch
     include Math
+
+    attr_reader canvas: Tessel::Image
+    attr_reader width: Integer
+    attr_reader height: Integer
+    attr_reader frame_count: Integer
+    attr_reader mouse_x: Numeric
+    attr_reader mouse_y: Numeric
+    attr_reader key: untyped
+    def initialize: (?width: Integer, ?height: Integer, ?seed: Integer) -> void
+    def size: (Integer width, Integer height) -> untyped
+
+    def setup: () { () -> untyped } -> untyped
+    def draw: () { () -> untyped } -> untyped
+    def gui: () { (?) -> untyped } -> untyped
+    def key_pressed: () { (?) -> untyped } -> untyped
+    def key_released: () { (?) -> untyped } -> untyped
+    def mouse_pressed: () { (?) -> untyped } -> untyped
+    def mouse_released: () { (?) -> untyped } -> untyped
+    def mouse_moved: () { (?) -> untyped } -> untyped
+    def mouse_dragged: () { (?) -> untyped } -> untyped
+    def shader_background: (?untyped name) ?{ (?) -> untyped } -> untyped
+
+    def frame: () -> Tessel::Image
+    def mouse_pressed?: () -> boolish
+    def pmouse_x: () -> Numeric
+    def pmouse_y: () -> Numeric
+    def frame_rate: (?Numeric? value) -> Numeric
+    def millis: () -> Integer
+
+    def background: (*untyped channels) -> untyped
+    def color_mode: (?(Symbol | String) mode, ?Numeric max1, ?Numeric max2, ?Numeric max3, ?Numeric max_alpha) -> untyped
+    def fill: (*untyped channels) -> untyped
+    def no_fill: () -> untyped
+    def stroke: (*untyped channels) -> untyped
+    def no_stroke: () -> untyped
+    def stroke_weight: (Numeric value) -> untyped
+    def stroke_cap: ((Symbol | String) mode) -> untyped
+    def stroke_join: ((Symbol | String) mode) -> untyped
+
+    def point: (Numeric x, Numeric y) -> untyped
+    def line: (Numeric x1, Numeric y1, Numeric x2, Numeric y2) -> untyped
+    def rect_mode: ((Symbol | String) mode) -> untyped
+    def ellipse: (Numeric x, Numeric y, Numeric width, Numeric height) -> untyped
+    def circle: (Numeric x, Numeric y, Numeric radius) -> untyped
+    def ellipse_mode: ((Symbol | String) mode) -> untyped
+    def triangle: (Numeric x1, Numeric y1, Numeric x2, Numeric y2, Numeric x3, Numeric y3) -> untyped
+    def quad: (Numeric x1, Numeric y1, Numeric x2, Numeric y2, Numeric x3, Numeric y3, Numeric x4, Numeric y4) -> untyped
+    def begin_shape: (?(Symbol | String)? kind) -> untyped
+    def vertex: (Numeric x, Numeric y) -> untyped
+    def end_shape: (?close: boolish) -> untyped
+
+    def push: () ?{ () -> untyped } -> untyped
+    def pop: () -> untyped
+    def reset_matrix: () -> untyped
+    def translate: (Numeric x, Numeric y) -> untyped
+    def scale: (Numeric x, ?Numeric y) -> untyped
+    def rotate: (Numeric angle) -> untyped
+
+    def random_seed: (Integer seed) -> untyped
+    def noise_seed: (Integer seed) -> untyped
+    def noise: (Numeric x, ?Numeric y, ?Numeric z) -> Float
+    def map: (Numeric value, Numeric start1, Numeric stop1, Numeric start2, Numeric stop2) -> Numeric
+    def lerp: (Numeric start, Numeric stop, Numeric amount) -> Numeric
+    def constrain: (Numeric value, Numeric minimum, Numeric maximum) -> Numeric
+    def dist: (Numeric x1, Numeric y1, Numeric x2, Numeric y2) -> Float
+    def degrees: (Numeric radians) -> Numeric
+    def radians: (Numeric degrees) -> Float
+
+    def load_image: (path) -> Tessel::Image
+    def save: (path) -> String
+    def get: (Numeric x, Numeric y) -> [Integer, Integer, Integer, Integer]?
+    def set: (Numeric x, Numeric y, untyped value) -> untyped
+
+    def text_font: (untyped font, ?size: Numeric?) -> untyped
+    def text_align: (?(Symbol | String) horizontal, ?(Symbol | String) vertical) -> untyped
+    def text_size: (Numeric size) -> untyped
+    def text_leading: (Numeric? distance) -> untyped
+    def text_width: (untyped value) -> Numeric
+    def text_ascent: () -> Numeric
+    def text_descent: () -> Numeric
 
     def color: (*untyped channels) -> String
     def linear_gradient: (Numeric x1, Numeric y1, Numeric x2, Numeric y2, *untyped colors) -> untyped
@@ -52,5 +139,10 @@ module Gesso
     def save_gif: (String path, ?frames: Integer, ?fps: Numeric, ?loop: bool | Integer) -> String
     def gif_frames_remaining: () -> Integer?
     def close: (?discard: bool) -> untyped
+  end
+end
+
+module Tessel
+  class Image
   end
 end

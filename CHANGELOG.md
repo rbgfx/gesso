@@ -9,6 +9,7 @@
 - Call `sin`, `cos`, `atan2`, `sqrt`, and the other functions of `Math` without `Math.` in a sketch.
 - Let `push` take a block, and go back to the old transform after it. The block was ignored, and nothing in it appeared. `create_graphics` passes its layer to a block, too.
 - Set the distance between the lines of a text with `text_leading`. Gesso now needs Glyphic 0.7.0 or newer.
+- Describe the whole public API in the RBS signatures. `Gesso.run`, `circle`, `fill`, and others were missing.
 
 ## [0.9.0] - 2026-12-26
 
