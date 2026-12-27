@@ -951,7 +951,7 @@ RSpec.describe Gesso do
     backend = Class.new(RBGL::GUI::Backend) do
       attr_reader :presented
 
-      def poll_events = [RBGL::GUI::Event.new(:resize, width: 8, height: 4), RBGL::GUI::Event.new(:mouse_move, x: 6, y: 2)]
+      def poll_events = [RBGL::GUI::Event.new(:resize, width: 8, height: 4), RBGL::GUI::Event.new(:mouse_move, x: 6, y: 2), RBGL::GUI::Event.new(:key_press, key: :" ", char: " ")]
       def set_pixels(bytes, width, height) = @presented = [validate_rgba_buffer(bytes, width, height).bytesize, width, height]
       def should_close? = !@presented.nil?
       def close = nil
@@ -961,7 +961,8 @@ RSpec.describe Gesso do
     Gesso::Runner::Window.run(sketch)
 
     expect(backend.presented).to eq([128, 8, 4])
-    expect([sketch.mouse_x, sketch.mouse_y]).to eq([3.0, 1.0])
+    # Terminals name the space bar in their own way.
+    expect([sketch.mouse_x, sketch.mouse_y, sketch.key]).to eq([3.0, 1.0, :space])
   end
 
   it "shows the sketch in the middle of a window with other proportions" do
@@ -1581,6 +1582,12 @@ RSpec.describe Gesso do
     it "calls the functions of Math at the top level of a file" do
       _, success, _, image = gesso("render", "sketch.rb", sketch: "size 8, 4\ndraw { background sqrt(1600) }\n")
       expect([success, image[0, 0][0]]).to eq([true, 40])
+    end
+
+    it "names the valid backends without the methods that were running" do
+      output, success, = gesso("run", "sketch.rb", "--backend", "screen", sketch: "size 8, 4\n")
+      expect([success, output.lines.length]).to eq([false, 1])
+      expect(output).to start_with("gesso: Unknown backend: screen")
     end
 
     it "writes the last frame to the standard output" do

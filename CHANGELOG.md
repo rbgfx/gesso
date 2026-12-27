@@ -2,6 +2,7 @@
 
 ## [Unreleased]
 
+- Run a sketch in the terminal with `gesso run sketch.rb --backend terminal`, for example over SSH. It needs RBGL 1.5.0 or newer.
 - Write a PNG to the standard output with `gesso render … -o -`, for example for `| termvas view -`, which shows it in the terminal.
 - Point to `-o` in `gesso render sketch.rb sketch.gif`. The name was ignored.
 - Draw an edge around letters with `text "SCORE", 10, 10, outline: "#000"`, which keeps them readable on any background.

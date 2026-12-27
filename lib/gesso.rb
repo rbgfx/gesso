@@ -1504,6 +1504,7 @@ module Gesso
       end
 
       def self.sketch_event(event, sketch, window)
+        event = event.merge(key: :space) if event[:key] == :" "
         return event if same_size?(sketch, window) || !(event[:x] && event[:y])
 
         x, y, width, height = viewport(sketch, window)

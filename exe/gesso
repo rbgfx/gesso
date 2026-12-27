@@ -106,6 +106,8 @@ begin
     Gesso::Runner::Window.run(sketch, backend: backend, frames: frames, output_dir: output || ".")
   end
 rescue StandardError => error
+  # The sketch has no mistake when the system cannot open its window.
+  abort "gesso: #{error.message}" if defined?(RBGL::GUI) && [RBGL::GUI::BackendUnavailable, RBGL::GUI::BackendSelectionError].any? { |type| error.is_a?(type) }
   # The first line of a backtrace is often inside of a drawing method, so point to the sketch as well.
   folder = File.join(File.dirname(File.expand_path(path)), "")
   place = error.backtrace_locations&.find do |location|
