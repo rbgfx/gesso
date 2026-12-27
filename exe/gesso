@@ -23,10 +23,10 @@ HELP = <<~TEXT
 TEXT
 
 command = ARGV.shift
-if %w[--help -h].include?(command)
+if %w[help --help -h].include?(command)
   puts HELP
   exit
-elsif command == "--version"
+elsif %w[--version -v].include?(command)
   puts Gesso::VERSION
   exit
 elsif !%w[render run].include?(command)

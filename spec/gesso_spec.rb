@@ -1909,6 +1909,8 @@ RSpec.describe Gesso do
 
     it "prints its version" do
       expect(gesso("--version").first(2)).to eq(["#{Gesso::VERSION}\n", true])
+      expect(gesso("-v").first(2)).to eq(gesso("--version").first(2))
+      expect(gesso("help").first(2)).to eq(gesso("--help").first(2))
     end
 
     it "passes keyword arguments through the top-level methods" do
