@@ -194,7 +194,7 @@ Gesso.run(width: 320, height: 200) do
 end
 ~~~
 
-`create_graphics` returns a transparent layer with the same drawing methods as the sketch, and passes it to its block if there is one. Its pixels stay until you draw over them, so it suits drawings that are slow to build and trails that must not be cleared. `image` draws a layer or a picture from `load_image`. `image_mode :center` places the middle of an image at the position, so that it turns around its own center after `translate` and `rotate`. `tint` multiplies the colors of images, and a second value sets their opacity:
+`create_graphics` returns a transparent layer with the same drawing methods as the sketch, and passes it to its block if there is one. Its pixels stay until you draw over them, so it suits drawings that are slow to build and trails that must not be cleared. `image` draws a layer, a picture from `load_image`, or an object with a `to_image` method, such as a chart of [Inkplot](https://github.com/rbgfx/inkplot). `image_mode :center` places the middle of an image at the position, so that it turns around its own center after `translate` and `rotate`. `tint` multiplies the colors of images, and a second value sets their opacity:
 
 ~~~ruby
 Gesso.run(width: 320, height: 200) do

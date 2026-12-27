@@ -88,6 +88,9 @@ module Gesso
 
     attr_reader :canvas, :width, :height, :frame_count, :mouse_x, :mouse_y, :mouse_button, :key
 
+    # A copy of the canvas, for gems that take such objects as images.
+    def to_image = @canvas.dup
+
     def initialize(width: 640, height: 480, seed: Random.new_seed)
       @width = width
       @height = height
@@ -280,9 +283,8 @@ module Gesso
 
     # An image is stretched to the size of the canvas.
     def background(*args)
-      if args.length == 1 && (args.first.is_a?(Sketch) || args.first.is_a?(Tessel::Image))
-        source = args.first.is_a?(Sketch) ? args.first.canvas : args.first
-        return @canvas.blit(prepared(source, @width, @height, nil), 0, 0, blend: :copy)
+      if args.length == 1 && picture?(args.first)
+        return @canvas.blit(prepared(picture(args.first), @width, @height, nil), 0, 0, blend: :copy)
       end
       color = paint(*args)
       return @canvas.clear(color) unless color.is_a?(Gradient)
@@ -1054,8 +1056,12 @@ module Gesso
 
     def translation_only? = @matrix.first(4) == [1.0, 0.0, 0.0, 1.0]
 
+    def picture?(source) = source.is_a?(Tessel::Image) || source.respond_to?(:to_image)
+
     def picture(source)
-      source = source.canvas if source.is_a?(Sketch)
+      return source.canvas if source.is_a?(Sketch)
+
+      source = source.to_image if !source.is_a?(Tessel::Image) && source.respond_to?(:to_image)
       raise TypeError, "image takes a picture from load_image or create_graphics, got #{source.inspect}" unless source.is_a?(Tessel::Image)
 
       source

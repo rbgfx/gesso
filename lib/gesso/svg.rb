@@ -39,8 +39,8 @@ module Gesso
     def background(*args)
       clear_shapes
       source = args.first
-      if args.length == 1 && (source.is_a?(Sketch) || source.is_a?(Tessel::Image))
-        source = source.canvas if source.is_a?(Sketch)
+      if args.length == 1 && picture?(source)
+        source = picture(source)
         note_image(source, [@width.fdiv(source.width), 0, 0, @height.fdiv(source.height), 0, 0], blend: false)
       else
         @svg_shapes << %(<rect width="100%" height="100%"#{svg_paint("fill", paint(*args), [1, 0, 0, 1, 0, 0])}/>)

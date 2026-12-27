@@ -78,6 +78,7 @@ module Gesso
     def degrees: (Numeric radians) -> Numeric
     def radians: (Numeric degrees) -> Float
 
+    def to_image: () -> Tessel::Image
     def load_image: (path) -> Tessel::Image
     def save: (path) -> String
     def record_svg: () -> untyped

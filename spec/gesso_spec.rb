@@ -1062,6 +1062,22 @@ RSpec.describe Gesso do
     expect { sketch.text_contours("l", 0, 0, spacing: 0) }.to raise_error(ArgumentError, /spacing/)
   end
 
+  it "draws objects with to_image, and has to_image itself" do
+    red = Tessel::Image.new(2, 2, fill: "#ff0000")
+    chart = Struct.new(:to_image).new(red)
+    sketch = Gesso::Sketch.new(width: 4, height: 4)
+    sketch.image chart, 1, 1
+    expect([sketch.get(0, 0), sketch.get(1, 1)]).to eq([[0, 0, 0, 0], [255, 0, 0, 255]])
+    copy = sketch.to_image
+    sketch.background chart
+    expect([sketch.get(0, 0), copy[0, 0]]).to eq([[255, 0, 0, 255], [0, 0, 0, 0]])
+
+    other = Gesso::Sketch.new(width: 4, height: 4).tap(&:record_svg)
+    other.background chart
+    expect(other.canvas).to eq(sketch.canvas)
+    expect(other.to_svg).to include("<image")
+  end
+
   it "explains mistakes in shapes, pictures, filters, and files" do
     sketch = Gesso::Sketch.new(width: 4, height: 4)
     expect { sketch.vertex 1, 2 }.to raise_error(RuntimeError, "vertex requires begin_shape")

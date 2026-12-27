@@ -2,6 +2,7 @@
 
 ## [Unreleased]
 
+- Draw objects with a `to_image` method, such as charts of Inkplot and pipelines of Retouch, with `image` and `background`. `Sketch#to_image` lets other gems, such as Lookalike and Retouch, take a sketch.
 - Explain `vertex` without `begin_shape`, the name of a file in place of a picture in `image`, missing values of a `filter`, and `save` with a GIF.
 - Get the outlines of letters with `text_contours`, to bend them or to draw along them. It needs Glyphic 0.8.0.
 - Write SVG files, which stay sharp in any size, with `record_svg` and `save "sketch.svg"`, or with `gesso render sketch.rb -o sketch.svg`.
