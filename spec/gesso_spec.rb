@@ -1232,6 +1232,26 @@ RSpec.describe Gesso do
     expect(rows.last).to be < 40
   end
 
+  it "loads a font again in the size of the text" do
+    require "glyphic"
+    font = Struct.new(:size) do
+      def line_height = size * 2
+      def ascent = size
+      def text_width(text) = text.length * size
+    end
+    loaded = []
+    allow(Glyphic).to receive(:load) { |path, size:, antialias:| font.new(size).tap { loaded << [path, size, antialias] } }
+
+    sketch = Gesso::Sketch.new
+    sketch.smooth
+    sketch.text_font("a.ttf", size: 20)
+    expect([sketch.text_width("ab"), sketch.text_ascent]).to eq([40, 20])
+    2.times { [30, 20].each { |size| sketch.text_size(size) } }
+    sketch.text_size(30)
+    expect([sketch.text_width("ab"), sketch.text_ascent]).to eq([60, 30])
+    expect(loaded).to eq([["a.ttf", 20, true], ["a.ttf", 30, true]])
+  end
+
   it "scales and aligns text" do
     sketch = Gesso::Sketch.new(width: 40, height: 24)
     sketch.fill(255)

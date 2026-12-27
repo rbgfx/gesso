@@ -259,6 +259,8 @@ setup do
 end
 ~~~
 
+With Glyphic 0.8.0 or newer, `text_font` takes several fonts, and each character comes from the first one that has it. `text_font ["Hiragino Sans", "Apple Color Emoji"], size: 24` draws Japanese text with color emoji.
+
 `outline:` draws an edge around the letters, for example to keep a score readable on any background. It gets wider with the size of the text, unless you pass `outline_width:`:
 
 ~~~ruby

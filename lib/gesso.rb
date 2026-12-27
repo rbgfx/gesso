@@ -762,7 +762,7 @@ module Gesso
       font = @font || Glyphic.default
       value = value.to_s
       warn_of_missing_characters(font, value) unless value.ascii_only? || @warned_of_characters
-      scale = @font_size ? @font_size.to_f / font.line_height : 1.0
+      scale = font_scale(font)
       spacing = @text_leading ? @text_leading / (font.line_height * scale) : 1.0
       if scale == 1.0 && @text_align == [:left, :top] && translation_only? && width.nil? && outline.nil?
         return blit(rendered_text(font, value, scale, color, spacing), x + @matrix[4], y + @matrix[5]) if @blend_mode != :blend
@@ -783,11 +783,18 @@ module Gesso
       end
       draw_image(image, draw_x.round, draw_y.round)
     end
-    # Takes the path of a font file, or the name of an installed font.
+    # Takes the path of a font file, or the name of an installed font, or several of them. Each character then comes from
+    # the first font that has it.
     def text_font(path, size: nil)
       require "glyphic"
-      @font_size = size.to_f if size
-      @font = Glyphic.load(path, size: size || 16, antialias: @smooth)
+      @font_size = Float(size) if size
+      antialias = @smooth
+      # A sketch can change the size in every frame, so keep some sizes.
+      @fonts = Hash.new do |fonts, pixels|
+        fonts.shift if fonts.length >= 16
+        fonts[pixels] = Glyphic.load(path, size: pixels, antialias: antialias)
+      end
+      @font = @fonts[@font_size || 16]
     end
     def text_align(horizontal = :left, vertical = :top)
       horizontal = horizontal.to_sym
@@ -799,6 +806,7 @@ module Gesso
     def text_size(size)
       size = Float(size)
       raise ArgumentError, "text size must be positive" unless size.positive?
+      @font = @fonts[size] if @font && !bitmap?(@font)
       @font_size = size
     end
     # The distance in pixels from one line of a text to the next. Without it, the font decides.
@@ -810,8 +818,7 @@ module Gesso
     def text_width(value)
       require "glyphic"
       font = @font || Glyphic.default
-      width = font.text_width(value.to_s)
-      @font_size ? (width * @font_size / font.line_height).round : width
+      (font.text_width(value.to_s) * font_scale(font)).round
     end
     # The height of the text above and below its baseline.
     def text_ascent = font_measure(:ascent)
@@ -822,8 +829,13 @@ module Gesso
     def font_measure(name)
       require "glyphic"
       font = @font || Glyphic.default
-      font.public_send(name) * (@font_size ? @font_size / font.line_height : 1.0)
+      font.public_send(name) * font_scale(font)
     end
+
+    # Bitmap fonts have one size, so their pixels grow. Other fonts are loaded in the size of the text.
+    def font_scale(font) = @font_size && bitmap?(font) ? @font_size / font.line_height : 1.0
+
+    def bitmap?(font) = font.instance_of?(Glyphic::Font)
 
     def still? = !@looping && @frame_count.positive? && !@redraw && @ui_events.empty?
 
