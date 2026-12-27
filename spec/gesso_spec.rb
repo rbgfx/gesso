@@ -1781,6 +1781,7 @@ RSpec.describe Gesso do
         stroke 255
         stroke_dash 4, 4
         line(-far, 7, far, 7)
+        stroke_dash
         no_fill
         bezier 0, 20, far, 20, far, 25, 0, 25
         circle 20, 20 + far, far
