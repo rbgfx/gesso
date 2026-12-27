@@ -108,6 +108,7 @@ module Gesso
       @stroke_enabled = true
       @stroke_weight = 1
       @stroke_cap = :round
+      @stroke_dash = nil
       @stroke_join = :round
       @blend_mode = :blend
       @smooth = false
@@ -273,7 +274,12 @@ module Gesso
       end
     end
 
+    # An image is stretched to the size of the canvas.
     def background(*args)
+      if args.length == 1 && (args.first.is_a?(Sketch) || args.first.is_a?(Tessel::Image))
+        source = args.first.is_a?(Sketch) ? args.first.canvas : args.first
+        return @canvas.blit(prepared(source, @width, @height, nil), 0, 0, blend: :copy)
+      end
       color = paint(*args)
       return @canvas.clear(color) unless color.is_a?(Gradient)
 
@@ -324,6 +330,15 @@ module Gesso
     def stroke(*args) = (@stroke_enabled = true; @stroke = paint(*args))
     def no_stroke = (@stroke_enabled = false)
     def stroke_weight(value) = (@stroke_weight = [value.to_f, 1].max)
+    # Draws dashes of the first length with gaps of the second one, and so on. Without lengths, lines are solid again.
+    def stroke_dash(*lengths)
+      lengths = lengths.map(&:to_f)
+      raise ArgumentError, "stroke_dash needs positive lengths" unless lengths.all? { |length| length.finite? && length.positive? }
+
+      lengths *= 2 if lengths.length.odd?
+      @stroke_dash = (lengths if lengths.any?)
+    end
+
     def stroke_cap(mode)
       mode = mode.to_sym
       raise ArgumentError, "stroke cap must be :round or :square" unless %i[round square].include?(mode)
@@ -363,16 +378,24 @@ module Gesso
       stroke_path([[[x1, y1], [x2, y2]]])
     end
 
-    def rect(x, y, width, height, radius = 0)
+    # Four radii are those of the corners at the top left, top right, bottom right, and bottom left.
+    def rect(x, y, width, height, *radii)
+      raise ArgumentError, "rect needs one radius, or one for each of the four corners" unless [0, 1, 4].include?(radii.length)
+
       x, y = x - width / 2.0, y - height / 2.0 if @rect_mode == :center
       right, bottom = x + width, y + height
-      radius = [radius, width / 2.0, height / 2.0].min
-      return plain_rect(x, y, right, bottom) if radius <= 0
+      radii = [0] if radii.empty?
+      radii = radii.map { |radius| [radius, width / 2.0, height / 2.0].min.clamp(0, nil) }
+      return plain_rect(x, y, right, bottom) if radii.all?(&:zero?)
 
       a, b, c, d = @matrix
-      count = [(radius * [Math.hypot(a, b), Math.hypot(c, d)].max / 2).ceil, 8].max
-      centers = [[right - radius, y + radius], [right - radius, bottom - radius], [x + radius, bottom - radius], [x + radius, y + radius]]
-      points = centers.each_with_index.flat_map do |(cx, cy), quarter|
+      top_left, top_right, bottom_right, bottom_left = radii.length == 1 ? radii * 4 : radii
+      corners = [[right, y, -1, 1, top_right], [right, bottom, -1, -1, bottom_right], [x, bottom, 1, -1, bottom_left], [x, y, 1, 1, top_left]]
+      points = corners.each_with_index.flat_map do |(corner_x, corner_y, across, down, radius), quarter|
+        next [[corner_x, corner_y]] if radius.zero?
+
+        cx, cy = corner_x + across * radius, corner_y + down * radius
+        count = [(radius * [Math.hypot(a, b), Math.hypot(c, d)].max / 2).ceil, 8].max
         (0..count).map { |step| angle = (quarter - 1 + step.fdiv(count)) * Math::PI / 2; [cx + Math.cos(angle) * radius, cy + Math.sin(angle) * radius] }
       end
       polygon(points)
@@ -384,7 +407,7 @@ module Gesso
       @rect_mode = mode
     end
 
-    def square(x, y, size, radius = 0) = rect(x, y, size, size, radius)
+    def square(x, y, size, *radii) = rect(x, y, size, size, *radii)
 
     def ellipse(x, y, width, height)
       case @ellipse_mode
@@ -608,10 +631,13 @@ module Gesso
     def tint(*args) = (@tint = paint(*args).to_bytes)
     def no_tint = (@tint = nil)
 
-    def image(source, x, y, width = nil, height = nil)
+    # The last four numbers select a part of the source, such as one picture of a sprite sheet: its left, top, width, and height.
+    def image(source, x, y, width = nil, height = nil, *part)
+      raise ArgumentError, "a part of an image needs its left, top, width, and height" unless [0, 4].include?(part.length)
+
       source = source.canvas if source.is_a?(Sketch)
       tint = @tint if @tint != [255, 255, 255, 255]
-      source = prepared(source, width, height, tint) if tint || (width && height)
+      source = prepared(source, width, height, tint, part) if tint || (width && height) || part.any?
       x, y = x - source.width / 2.0, y - source.height / 2.0 if @image_mode == :center
       draw_image(source, x, y)
     end
@@ -849,6 +875,7 @@ module Gesso
     def paint(*args)
       args = args.first if args.length == 1 && args.first.is_a?(Array)
       return args.first if args.length == 1 && args.first.is_a?(Gradient)
+      args = [args.first.to_s, *args.drop(1)] if args.first.is_a?(Symbol)
       return Paint.new(Tessel::Color.pack(args.first).bytes) if args.length == 1 && args.first.is_a?(String)
       raise ArgumentError, "color needs 1 to 4 channels" unless (1..4).cover?(args.length)
       alpha = args.length.even? ? args.last : @color_ranges[3]
@@ -943,13 +970,14 @@ module Gesso
 
     # Sketches draw the same pictures in every frame, so the scaled and tinted ones are kept until the source changes.
     # Strings that share their memory compare at once.
-    def prepared(source, width, height, tint)
-      key = [source.object_id, width, height, tint]
+    def prepared(source, width, height, tint, part = [])
+      key = [source.object_id, width, height, tint, *part]
       bytes = source.bytes
       known_bytes, output = @prepared_images[key]
       return output if known_bytes == bytes
 
-      output = width && height ? source.scale_nearest(width, height) : source
+      output = part.empty? ? source : source.crop(*part)
+      output = output.scale_nearest(width, height) if width && height
       output = tinted(output) if tint
       @prepared_pixels += output.width * output.height
       if @prepared_pixels > IMAGE_CACHE_PIXELS
@@ -1065,7 +1093,7 @@ module Gesso
       points = [[x, y], [right, y], [right, bottom], [x, bottom]]
       a, b, c, d, e, f = @matrix
       opaque = @blend_mode == :blend && (!@fill_enabled || @fill.blend == :copy) && (!@stroke_enabled || @stroke.blend == :copy)
-      thin = !@stroke_enabled || (@stroke_weight <= 1 && @stroke_cap == :round)
+      thin = !@stroke_enabled || (@stroke_weight <= 1 && @stroke_cap == :round && @stroke_dash.nil?)
       return polygon(points) unless b.zero? && c.zero? && opaque && thin
 
       left, right = [a * x + e, a * right + e].minmax
@@ -1370,6 +1398,7 @@ module Gesso
     # Collects the pixels of a whole path first so that a translucent stroke covers each pixel once.
     # A span is the integer left * width + right, because a sketch of many outlines would allocate millions of arrays.
     def stroke_segments(segments)
+      segments = dashes(segments) if @stroke_dash
       return stroke_smoothly(segments) if @smooth
 
       radius = @stroke_weight / 2.0
@@ -1399,6 +1428,42 @@ module Gesso
         mixed ? mixed << [left, right, row] : @canvas.hspan(left, right, row, color, blend: blend)
       end
       mix_spans(mixed, @stroke) if mixed
+    end
+
+    # Cuts the segments into dashes, which go on around the corners of a path.
+    def dashes(segments)
+      position = 0.0
+      ending = nil
+      segments.flat_map do |first, last|
+        position = 0.0 unless first == ending
+        ending = last
+        length = Math.hypot(last[0] - first[0], last[1] - first[1])
+        next [[first, last]] if length.zero?
+
+        start = position
+        position += length
+        dash_ends(start, position).map do |ends|
+          ends.map { |distance| first.zip(last).map { |from, to| from + (to - from) * (distance - start) / length } }
+        end
+      end
+    end
+
+    # Where the dashes between two distances from the start of a path begin and end. The brush reaches beyond both ends,
+    # so they are closer together than the dash is long.
+    def dash_ends(start, finish)
+      radius = @stroke_weight / 2.0
+      total = @stroke_dash.sum
+      ends = []
+      left = (start / total).floor * total
+      while left < finish
+        @stroke_dash.each_slice(2) do |dash, gap|
+          inset = [radius, dash / 2].min
+          from, to = [left + inset, start].max, [left + dash - inset, finish].min
+          ends << [from, to] if from <= to
+          left += dash + gap
+        end
+      end
+      ends
     end
 
     def extend_segment(first, last, radius)

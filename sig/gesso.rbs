@@ -45,6 +45,7 @@ module Gesso
     def stroke: (*untyped channels) -> untyped
     def no_stroke: () -> untyped
     def stroke_weight: (Numeric value) -> untyped
+    def stroke_dash: (*Numeric lengths) -> Array[Float]?
     def stroke_cap: ((Symbol | String) mode) -> untyped
     def stroke_join: ((Symbol | String) mode) -> untyped
 
@@ -94,8 +95,8 @@ module Gesso
     def linear_gradient: (Numeric x1, Numeric y1, Numeric x2, Numeric y2, *untyped colors) -> untyped
     def radial_gradient: (Numeric x, Numeric y, Numeric radius, *untyped colors) -> untyped
     def lerp_color: (untyped start, untyped stop, Numeric amount) -> String
-    def rect: (Numeric x, Numeric y, Numeric width, Numeric height, ?Numeric radius) -> untyped
-    def square: (Numeric x, Numeric y, Numeric size, ?Numeric radius) -> untyped
+    def rect: (Numeric x, Numeric y, Numeric width, Numeric height, *Numeric radii) -> untyped
+    def square: (Numeric x, Numeric y, Numeric size, *Numeric radii) -> untyped
     def arc: (Numeric x, Numeric y, Numeric width, Numeric height, Numeric start_angle, Numeric stop_angle, ?Symbol mode) -> untyped
     def bezier: (Numeric x1, Numeric y1, Numeric control_x1, Numeric control_y1, Numeric control_x2, Numeric control_y2, Numeric x2, Numeric y2) -> untyped
     def bezier_point: (Numeric x1, Numeric y1, Numeric control_x1, Numeric control_y1, Numeric control_x2, Numeric control_y2, Numeric x2, Numeric y2, Numeric amount) -> [Float, Float]
@@ -117,7 +118,7 @@ module Gesso
     def random: (?Numeric maximum, ?Numeric? maximum2) -> Numeric
               | [T] (Array[T] choices) -> T?
               | (Range[untyped] range) -> Numeric
-    def image: (untyped source, Numeric x, Numeric y, ?Numeric? width, ?Numeric? height) -> untyped
+    def image: (untyped source, Numeric x, Numeric y, ?Numeric? width, ?Numeric? height, *Integer part) -> untyped
     def image_mode: ((Symbol | String) mode) -> Symbol
     def shear_x: (Numeric angle) -> untyped
     def shear_y: (Numeric angle) -> untyped

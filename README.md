@@ -112,6 +112,23 @@ Gesso.run(width: 320, height: 200) do
 end
 ~~~
 
+`stroke_dash 8, 4` draws dashes that are 8 pixels long with gaps of 4 pixels, and `stroke_dash` makes lines solid again. `rect` takes one radius for all corners, or four, from the top left clockwise:
+
+~~~ruby
+Gesso.run(width: 320, height: 200) do
+  draw do
+    background "#101827"
+    no_fill
+    stroke "#38bdf8"
+    stroke_weight 2
+    stroke_dash 8, 4
+    rect 40, 60, 240, 100, 12
+    stroke_dash
+    rect 60, 36, 90, 24, 8, 8, 0, 0
+  end
+end
+~~~
+
 `key_pressed?` tells whether a key is held, so a figure can move for as long as the key is down. Keys are symbols such as `:left`, `:space`, `:a`, and `:one`. `mouse_pressed?` does the same for the mouse, and `key` is the last key that was pressed or released:
 
 ~~~ruby
@@ -199,7 +216,7 @@ end
 
 A layer starts with default styles, and `background 0, 0` makes it transparent again. Its transform is not reset between frames. Call `reset_matrix` on the layer to reset it.
 
-`crop` takes a part of a loaded picture, such as one step of an animation from a sprite sheet:
+Four more numbers draw a part of a picture, such as one step of an animation from a sprite sheet. They are its left, top, width, and height in the picture:
 
 ~~~ruby
 Gesso.run(width: 320, height: 200) do
@@ -208,7 +225,7 @@ Gesso.run(width: 320, height: 200) do
   draw do
     background 16, 24, 39
     step = frame_count / 8 % 4
-    image sheet.crop(step * 16, 0, 16, 16), 100, 60, 64, 64
+    image sheet, 100, 60, 64, 64, step * 16, 0, 16, 16
   end
 end
 ~~~
@@ -487,7 +504,7 @@ end
 | Sketch | `size`, `title`, `setup`, `draw`, `gui`, `frame_rate`, `frame_count`, `millis`, `no_loop`, `redraw`, `full_screen`, `cursor`, `no_cursor`, `width`, `height` |
 | Input | `mouse_x`, `mouse_y`, `pmouse_x`, `pmouse_y`, `mouse_pressed?`, `mouse_button`, `key`, `key_pressed?`, and the handlers `mouse_pressed`, `mouse_released`, `mouse_moved`, `mouse_dragged`, `mouse_wheel`, `key_pressed`, `key_released` |
 | Shapes | `point`, `line`, `rect`, `square`, `circle`, `ellipse`, `triangle`, `quad`, `arc`, `bezier`, `bezier_point`, `bezier_angle`, `begin_shape`, `vertex`, `bezier_vertex`, `quadratic_vertex`, `curve_vertex`, `begin_contour`, `end_contour`, `end_shape` |
-| Style | `background`, `fill`, `no_fill`, `stroke`, `no_stroke`, `stroke_weight`, `stroke_cap`, `stroke_join`, `rect_mode`, `ellipse_mode`, `color_mode`, `color`, `lerp_color`, `linear_gradient`, `radial_gradient`, `blend_mode`, `clip`, `smooth`, `no_smooth` |
+| Style | `background`, `fill`, `no_fill`, `stroke`, `no_stroke`, `stroke_weight`, `stroke_cap`, `stroke_join`, `stroke_dash`, `rect_mode`, `ellipse_mode`, `color_mode`, `color`, `lerp_color`, `linear_gradient`, `radial_gradient`, `blend_mode`, `clip`, `smooth`, `no_smooth` |
 | Text | `text`, `text_size`, `text_align`, `text_leading`, `text_width`, `text_ascent`, `text_descent`, `text_font` |
 | Images | `load_image`, `image`, `image_mode`, `tint`, `no_tint`, `create_graphics`, `filter`, `get`, `set`, `load_pixels`, `pixels`, `update_pixels`, `save`, `save_gif`, `gif_frames_remaining`, `shader_background` |
 | Transforms | `translate`, `rotate`, `scale`, `shear_x`, `shear_y`, `apply_matrix`, `push`, `pop`, `reset_matrix` |

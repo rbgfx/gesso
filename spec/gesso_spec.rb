@@ -709,6 +709,75 @@ RSpec.describe Gesso do
     expect { sketch.create_graphics(0, 4) }.to raise_error(ArgumentError, "size must be positive")
   end
 
+  describe "dashes" do
+    let(:sketch) { described_class::Sketch.new(width: 40, height: 20) }
+
+    # The first and last column of each dash in a row.
+    def dashes_in(row)
+      sketch.canvas.width.times.select { |x| sketch.canvas[x, row] == [0, 0, 0, 255] }.slice_when { |left, right| right > left + 1 }.map { |run| [run.first, run.last] }
+    end
+
+    [1, 3].each do |weight|
+      it "are as long as they say with a weight of #{weight}" do
+        sketch.background 255
+        sketch.stroke_weight weight
+        sketch.stroke_dash 6, 4
+        sketch.line 2, 10, 32, 10
+
+        lengths = dashes_in(10).map { |left, right| right - left + 1 }
+        expect(dashes_in(10).map(&:first).each_cons(2).map { |left, right| right - left }).to all(eq(10))
+        expect(lengths.first(3)).to all(be_between(5, 7))
+      end
+    end
+
+    it "go on around a corner, and end with stroke_dash without lengths" do
+      sketch.background 255
+      sketch.no_fill
+      sketch.stroke_dash 5
+      sketch.rect 1, 1, 12, 12
+      painted = (1..13).count { |y| sketch.canvas[13, y] == [0, 0, 0, 255] }
+      expect(painted).to be_between(4, 9)
+
+      sketch.stroke_dash
+      sketch.rect 1, 1, 12, 12
+      expect((1..13).count { |y| sketch.canvas[13, y] == [0, 0, 0, 255] }).to eq(13)
+      expect { sketch.stroke_dash 3, 0 }.to raise_error(ArgumentError, "stroke_dash needs positive lengths")
+    end
+  end
+
+  it "draws a part of an image" do
+    sketch = described_class::Sketch.new(width: 8, height: 4)
+    sheet = Tessel::Image.new(4, 2, fill: "#ff0000").fill_rect(2, 0, 2, 2, "#0000ff")
+    sketch.image sheet, 0, 0, 4, 4, 2, 0, 2, 2
+    sketch.image sheet, 5, 1, nil, nil, 1, 0, 2, 1
+
+    expect([sketch.canvas[0, 0], sketch.canvas[3, 3], sketch.canvas[4, 0]]).to eq([[0, 0, 255, 255], [0, 0, 255, 255], [0, 0, 0, 0]])
+    expect([sketch.canvas[5, 1], sketch.canvas[6, 1], sketch.canvas[5, 2]]).to eq([[255, 0, 0, 255], [0, 0, 255, 255], [0, 0, 0, 0]])
+    expect { sketch.image sheet, 0, 0, 4, 4, 2 }.to raise_error(ArgumentError, /left, top, width, and height/)
+  end
+
+  it "takes an image as the background, and the name of a color as a symbol" do
+    sketch = described_class::Sketch.new(width: 4, height: 4)
+    sketch.background Tessel::Image.new(2, 2, fill: "#102030")
+    expect(sketch.canvas.bytes).to eq(Tessel::Image.new(4, 4, fill: "#102030").bytes)
+    sketch.background sketch.create_graphics(4, 4) { |layer| layer.background :red }
+    expect(sketch.canvas[3, 3]).to eq([255, 0, 0, 255])
+    sketch.background :red, 100
+    expect(sketch.canvas[0, 0]).to eq([255, 0, 0, 100])
+  end
+
+  it "rounds each corner of a rectangle with its own radius" do
+    sketch = described_class::Sketch.new(width: 20, height: 20)
+    sketch.no_stroke
+    sketch.rect 0, 0, 20, 20, 8, 0, 8, 0
+    expect([[0, 0], [19, 0], [19, 19], [0, 19]].map { |x, y| sketch.canvas[x, y].last }).to eq([0, 255, 0, 255])
+    same = [[6], [6, 6, 6, 6]].map do |radii|
+      described_class::Sketch.new(width: 20, height: 20).tap { |copy| copy.rect(1, 1, 17, 15, *radii) }.canvas.bytes
+    end
+    expect(same.uniq.length).to eq(1)
+    expect { sketch.rect 0, 0, 9, 9, 1, 2 }.to raise_error(ArgumentError, /four corners/)
+  end
+
   describe "smooth" do
     # Returns how many pixels the white shape covers.
     def area(&block)

@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+- Draw dashed and dotted lines with `stroke_dash 8, 4`. The dashes go on around corners and along curves.
+- Draw a part of an image, such as one picture of a sprite sheet, with `image sheet, x, y, 32, 32, 16, 0, 16, 16`.
+- Round single corners of a rectangle with `rect x, y, 80, 30, 12, 12, 0, 0`, for example for tabs.
+- Stretch an image over the canvas with `background photo`, and name colors with symbols, as in `fill :red`. Both raised an error about Float.
 - Run a sketch in the terminal with `gesso run sketch.rb --backend terminal`, for example over SSH. It needs RBGL 1.5.0 or newer.
 - Write a PNG to the standard output with `gesso render … -o -`, for example for `| termvas view -`, which shows it in the terminal.
 - Point to `-o` in `gesso render sketch.rb sketch.gif`. The name was ignored.
