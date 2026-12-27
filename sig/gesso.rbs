@@ -45,7 +45,7 @@ module Gesso
     def stroke: (*untyped channels) -> untyped
     def no_stroke: () -> untyped
     def stroke_weight: (Numeric value) -> untyped
-    def stroke_dash: (*Numeric lengths) -> Array[Float]?
+    def stroke_dash: (*Numeric lengths, ?offset: Numeric) -> Array[Float]?
     def stroke_cap: ((Symbol | String) mode) -> untyped
     def stroke_join: ((Symbol | String) mode) -> untyped
 

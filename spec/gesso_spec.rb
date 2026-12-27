@@ -730,6 +730,24 @@ RSpec.describe Gesso do
       end
     end
 
+    it "move back along the path by an offset" do
+      firsts = [0, 3, 10_003, -7].map do |offset|
+        sketch.background 255
+        sketch.stroke_dash 6, 4, offset: offset
+        sketch.line 2, 10, 32, 10
+        dashes_in(10).map(&:first)
+      end
+      expect(firsts[1][1, 2]).to eq(firsts[0][1, 2].map { |left| left - 3 })
+      expect(firsts[2..]).to all(eq(firsts[1]))
+      expect { sketch.stroke_dash 6, 4, offset: Float::NAN }.to raise_error(ArgumentError, "stroke_dash offset must be finite")
+
+      sketch.record_svg
+      sketch.stroke_weight 1
+      sketch.stroke_dash 6, 4, offset: 3
+      sketch.line 2, 10, 32, 10
+      expect(sketch.to_svg).to include('stroke-dasharray="5 5" stroke-dashoffset="2.5"')
+    end
+
     it "go on around a corner, and end with stroke_dash without lengths" do
       sketch.background 255
       sketch.no_fill

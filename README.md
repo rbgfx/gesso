@@ -129,6 +129,22 @@ Gesso.run(width: 320, height: 200) do
 end
 ~~~
 
+`offset:` moves the dashes along their path. `stroke_dash 8, 4, offset: -frame_count` lets them walk around a shape. With one dash and one gap that are as long as the path, a shape draws itself:
+
+~~~ruby
+Gesso.run(width: 320, height: 200) do
+  draw do
+    background "#101827"
+    no_fill
+    stroke "#38bdf8"
+    stroke_weight 4
+    around = 160 * Math::PI
+    stroke_dash around, around, offset: around * (1 - frame_count % 120 / 119.0)
+    circle 160, 100, 80
+  end
+end
+~~~
+
 `key_pressed?` tells whether a key is held, so a figure can move for as long as the key is down. Keys are symbols such as `:left`, `:space`, `:a`, and `:one`. `mouse_pressed?` does the same for the mouse, and `key` is the last key that was pressed or released:
 
 ~~~ruby

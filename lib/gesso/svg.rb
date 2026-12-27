@@ -251,7 +251,7 @@ module Gesso
         dashes, gaps = @stroke_dash.each_slice(2).to_a.transpose
         ends = dashes.map { |dash| [@stroke_weight, dash].min / 2 }
         lengths = dashes.each_index.flat_map { |index| [dashes[index] - ends[index] * 2, gaps[index] + ends[index] + ends[(index + 1) % ends.length]] }
-        style << %( stroke-dasharray="#{lengths.map { |length| svg_number(length) }.join(" ")}" stroke-dashoffset="#{svg_number(-ends.first)}")
+        style << %( stroke-dasharray="#{lengths.map { |length| svg_number(length) }.join(" ")}" stroke-dashoffset="#{svg_number(@dash_offset - ends.first)}")
       end
       style.join
     end

@@ -2,6 +2,7 @@
 
 ## [Unreleased]
 
+- Move dashes along their path with `stroke_dash 8, 4, offset: frame_count`, for dashes that walk around a shape or lines that draw themselves.
 - Stop an `arc` after one turn. An angle that grows with the time, such as `frame_count * 0.1`, made each frame slower than the one before, and left a gap in the circle.
 - Print the version with `gesso -v`, and the help with `gesso help`, as the other commands of rbgfx do.
 - Draw objects with a `to_image` method, such as charts of Inkplot and pipelines of Retouch, with `image` and `background`. `Sketch#to_image` lets other gems, such as Lookalike and Retouch, take a sketch.

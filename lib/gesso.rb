@@ -116,6 +116,7 @@ module Gesso
       @stroke_weight = 1
       @stroke_cap = :round
       @stroke_dash = nil
+      @dash_offset = 0.0
       @stroke_join = :round
       @blend_mode = :blend
       @smooth = false
@@ -337,11 +338,15 @@ module Gesso
     def no_stroke = (@stroke_enabled = false)
     def stroke_weight(value) = (@stroke_weight = [value.to_f, 1].max)
     # Draws dashes of the first length with gaps of the second one, and so on. Without lengths, lines are solid again.
-    def stroke_dash(*lengths)
+    # The dashes begin offset pixels into their pattern, so a growing offset moves them back along the path.
+    def stroke_dash(*lengths, offset: 0)
+      raise ArgumentError, "stroke_dash offset must be finite" unless Float(offset).finite?
+
       lengths = lengths.map(&:to_f)
       raise ArgumentError, "stroke_dash needs positive lengths" unless lengths.all? { |length| length.finite? && length.positive? }
 
       lengths *= 2 if lengths.length.odd?
+      @dash_offset = offset.to_f
       @stroke_dash = (lengths if lengths.any?)
     end
 
@@ -1570,10 +1575,10 @@ module Gesso
 
     # Cuts the segments into dashes, which go on around the corners of a path.
     def dashes(segments)
-      position = 0.0
+      position = @dash_offset
       ending = nil
       segments.flat_map do |first, last|
-        position = 0.0 unless first == ending
+        position = @dash_offset unless first == ending
         ending = last
         length = Math.hypot(last[0] - first[0], last[1] - first[1])
         next [[first, last]] if length.zero?
