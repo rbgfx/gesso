@@ -2,6 +2,7 @@
 
 ## [Unreleased]
 
+- Explain an output that cannot be written without a list of the methods that were running.
 - Draw lines, curves, and images that go on far outside of the canvas without a wait. A line to a point ten million pixels away took more than a second, and an image stretched to 20,000 by 20,000 pixels needed 12 GB of memory.
 - Draw dashed and dotted lines with `stroke_dash 8, 4`. The dashes go on around corners and along curves.
 - Draw a part of an image, such as one picture of a sprite sheet, with `image sheet, x, y, 32, 32, 16, 0, 16, 16`.

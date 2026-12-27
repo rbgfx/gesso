@@ -55,7 +55,7 @@ image = ARGV.grep(/\.(png|jpe?g|gif|apng)\z/i).first
 abort "gesso: unexpected argument: #{image}; name the output with -o" if image
 abort "gesso: no such file: #{path}" unless File.file?(path)
 abort "gesso: --frames must be positive" if frames && !frames.positive?
-abort "gesso: --fps must be positive" if fps && !fps.positive?
+abort "gesso: --fps must be positive" if fps && !(fps.positive? && fps.finite?)
 
 # A file can describe its sketch with Gesso.run as well. Then the command draws that sketch, and opens no other window.
 Gesso.singleton_class.prepend(Module.new do
@@ -113,6 +113,8 @@ rescue StandardError => error
   place = error.backtrace_locations&.find do |location|
     location.absolute_path&.start_with?(folder) && !location.absolute_path.include?("/gems/")
   end
+  # Without a place in the sketch, the output cannot be written.
+  abort "gesso: #{error.message.sub(/ @ \w+(?= - )/, "")}" if place.nil? && error.is_a?(SystemCallError)
   warn "gesso: #{place.path.delete_prefix(folder)}:#{place.lineno}: #{File.readlines(place.absolute_path)[place.lineno - 1].strip}" if place
   raise
 end

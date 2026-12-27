@@ -1660,6 +1660,9 @@ RSpec.describe Gesso do
     end
 
     it "writes the last frame to the standard output" do
+      output, success = gesso("render", "sketch.rb", "-o", "sketch.rb/frame.png", sketch: "size 8, 4\ndraw { background 0 }\n")
+      expect([output, success]).to eq(["gesso: File exists - sketch.rb\n", false])
+
       output, success, files = gesso("render", "sketch.rb", "--frames", "3", "-o", "-", sketch: "size 8, 4\ndraw { background frame_count * 40 }\n")
       expect([success, files, Tessel::PNG.decode(output.b)[0, 0][0]]).to eq([true, [], 80])
     end
