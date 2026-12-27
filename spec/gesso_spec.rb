@@ -1062,6 +1062,18 @@ RSpec.describe Gesso do
     expect { sketch.text_contours("l", 0, 0, spacing: 0) }.to raise_error(ArgumentError, /spacing/)
   end
 
+  it "stops an arc after one turn" do
+    draw = lambda do |stop|
+      sketch = Gesso::Sketch.new(width: 40, height: 40).tap(&:smooth)
+      sketch.arc 20, 20, 30, 30, 0, stop
+      sketch.canvas
+    end
+    turn = draw.call(2 * Math::PI)
+    expect([7, 700, 1_000_000].map { |stop| draw.call(stop) }).to all(eq(turn))
+    expect(turn[20, 20]).to eq([255, 255, 255, 255])
+    expect(draw.call(3)).not_to eq(turn)
+  end
+
   it "draws objects with to_image, and has to_image itself" do
     red = Tessel::Image.new(2, 2, fill: "#ff0000")
     chart = Struct.new(:to_image).new(red)

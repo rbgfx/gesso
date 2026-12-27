@@ -570,9 +570,11 @@ module Gesso
     def arc(x, y, width, height, start_angle, stop_angle, mode = :chord)
       mode = mode.to_sym
       raise ArgumentError, "arc mode must be :open, :chord, or :pie" unless %i[open chord pie].include?(mode)
-      count = [(stop_angle - start_angle).abs * [width, height].max / 4, 8].max.to_i.clamp(nil, CURVE_POINTS)
+      # Further turns would only draw over the first one.
+      sweep = (stop_angle - start_angle).clamp(-2 * Math::PI, 2 * Math::PI)
+      count = [sweep.abs * [width, height].max / 4, 8].max.to_i.clamp(nil, CURVE_POINTS)
       points = (0..count).map do |index|
-        angle = start_angle + (stop_angle - start_angle) * index.to_f / count
+        angle = start_angle + sweep * index.to_f / count
         [x + Math.cos(angle) * width / 2, y + Math.sin(angle) * height / 2]
       end
       polygon(mode == :pie ? [[x, y], *points] : points, close: mode != :open)
