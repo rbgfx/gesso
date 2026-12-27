@@ -6,11 +6,13 @@ module Gesso
   module SVG
     # Few programs know "plus-lighter", which is :add.
     BLEND_MODES = { blend: nil, multiply: "multiply", screen: "screen", lightest: "lighten", darkest: "darken", difference: "difference" }.freeze
-    # Texts are pictures with this many times the resolution of the canvas.
+    # Letters stand on whole pixels of a text this many times larger.
     TEXT_SCALE = 4
+    # What a text draws in place of an image.
+    Letters = Struct.new(:width, :height, :path, :scale, :color, :outline, :outline_width)
     # The distance of the controls of a Bezier curve that looks like a quarter of a circle.
     QUARTER = 0.5522847498
-    private_constant :BLEND_MODES, :TEXT_SCALE, :QUARTER
+    private_constant :BLEND_MODES, :TEXT_SCALE, :Letters, :QUARTER
 
     def record_svg
       @svg_shapes = @svg_all = []
@@ -153,10 +155,40 @@ module Gesso
       alone { super }
     end
 
+    # Emoji, and all texts with an older version of Glyphic, are pictures.
+    def rendered_text(font, value, scale, color, spacing, width = nil, outline = nil, edge = 0, vertical = false, margin = edge)
+      return super unless @svg_only && Glyphic.const_defined?(:Contours)
+
+      letters = Glyphic::Contours.new
+      if vertical
+        columns, rows = font.measure_vertical(value, height: width&.floor, line_spacing: spacing)
+        font.draw_vertical(letters, columns + margin, margin, value, height: width && rows, line_spacing: spacing)
+      else
+        lines = width ? Glyphic::Layout.lines(value, font, width: width, wrap: :word).join("\n") : value
+        columns, rows = font.measure(lines, line_spacing: spacing)
+        font.draw_text_box(letters, x: margin, y: margin, width: columns, text: lines, wrap: nil, align: @text_align[0], line_spacing: spacing)
+      end
+      Letters.new(*[columns, rows].map { |length| ((length + margin * 2) * scale).round }, letters.svg_path, scale, color, outline, edge)
+    rescue Glyphic::UnsupportedError
+      super
+    end
+
     def draw_image(source, x, y)
       return super unless @svg_only
+      return note_letters(source, x, y) if source.is_a?(Letters)
 
       note_image(source, svg_matrix([1, 0, 0, 1, x, y]), rendering: "auto")
+    end
+
+    def note_letters(letters, x, y)
+      return if letters.path.empty?
+
+      place = %(transform="matrix(#{svg_matrix([letters.scale, 0, 0, letters.scale, x, y]).map { |value| svg_number(value, 6) }.join(" ")})"#{svg_blend}/>)
+      if letters.outline
+        color = svg_color("stroke", "stroke-opacity", Tessel::Color.pack(letters.outline).bytes)
+        @svg_shapes << %(<path d="#{letters.path}" fill="none"#{color} stroke-width="#{letters.outline_width * 2}" stroke-linejoin="round" #{place})
+      end
+      @svg_shapes << %(<path d="#{letters.path}"#{svg_color("fill", "fill-opacity", Tessel::Color.pack(letters.color).bytes)} #{place})
     end
 
     def note_ellipse(x, y, width, height)

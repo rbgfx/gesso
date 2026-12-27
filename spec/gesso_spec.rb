@@ -1021,6 +1021,20 @@ RSpec.describe Gesso do
     expect(edges.call(:left, outline: "#f00")).to match([left[0] - 1, left[1] + 1, left[2] - 1, left[3] + 1])
   end
 
+  it "keeps marks that are higher than the line in centered text" do
+    require "glyphic"
+    tall = Glyphic::Glyph.new(advance: 3, bearing_x: 0, bearing_y: 10, width: 3, height: 10, alpha: "\xFF".b * 30)
+    allow(Glyphic).to receive(:load).and_return(Glyphic::TrueType::Font.allocate.tap { |font| Glyphic::Font.instance_method(:initialize).bind_call(font, { 0xC5 => tall }, line_height: 10, ascent: 8) })
+    allow_any_instance_of(Glyphic::TrueType::Font).to receive_messages(glyph: tall, glyph?: true, kerning: 0)
+    sketch = Gesso::Sketch.new(width: 20, height: 20)
+    sketch.text_font "tall.ttf", size: 10
+    sketch.fill 255
+    sketch.text_align :center
+    sketch.text "\u00C5", 10, 5
+
+    expect((0...20).select { |y| sketch.get(10, y)[3].positive? }).to eq([*3..12])
+  end
+
   describe "SVG files" do
     let(:sketch) { Gesso::Sketch.new(width: 60, height: 40, seed: 1).tap(&:record_svg) }
 
@@ -1087,6 +1101,23 @@ RSpec.describe Gesso do
 
       sketch.background 0
       expect(shapes).to eq(['<rect width="100%" height="100%" fill="#000000"/>'])
+    end
+
+    it "writes letters as outlines where Glyphic can" do
+      require "glyphic"
+      sketch.fill "#f00"
+      sketch.text_align :center
+      sketch.text "I", 30, 4, outline: "#00f"
+      sketch.text " ", 0, 0
+
+      if Glyphic.const_defined?(:Contours)
+        expect(shapes).to match([
+          match(/\A<path d="M[^"]+Z" fill="none" stroke="#0000ff" stroke-width="\d+" stroke-linejoin="round" transform="matrix/),
+          match(/\A<path d="M[^"]+Z" fill="#ff0000" transform="matrix/)
+        ])
+      else
+        expect(shapes.map { |shape| shape[/\A<\w+/] }).to include("<image", "<use")
+      end
     end
 
     it "asks for a record before it saves" do

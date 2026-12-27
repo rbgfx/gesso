@@ -785,15 +785,17 @@ module Gesso
         return
       end
       edge = outline ? [((outline_width || font.line_height * scale / 12) / scale).round, 1].max : 0
-      image = rendered_text(font, value, scale, color, spacing, width && width / scale, outline, edge, vertical)
-      edge = (edge * scale).round
+      # Marks above capital letters, as in Å, can be higher than the line.
+      margin = edge + (value.match?(/[\u00C0-\u1FFF]/) ? font.ascent / 4 : 0)
+      image = rendered_text(font, value, scale, color, spacing, width && width / scale, outline, edge, vertical, margin)
+      margin = (margin * scale).round
       x += { center: width / 2.0, right: width }.fetch(@text_align[0], 0) if width && !vertical
-      draw_x = x - (@text_align[0] == :center ? image.width / 2.0 : @text_align[0] == :right ? image.width - edge : edge)
+      draw_x = x - (@text_align[0] == :center ? image.width / 2.0 : @text_align[0] == :right ? image.width - margin : margin)
       draw_y = case @text_align[1]
       when :center then y - image.height / 2.0
-      when :bottom then y - image.height + edge
-      when :baseline then y - (@font || Glyphic.default).ascent * scale - edge
-      else y - edge
+      when :bottom then y - image.height + margin
+      when :baseline then y - (@font || Glyphic.default).ascent * scale - margin
+      else y - margin
       end
       draw_image(image, draw_x.round, draw_y.round)
     end
@@ -873,11 +875,11 @@ module Gesso
     end
 
     # Labels rarely change between frames, so keep their images. The oldest ones go when they need too much memory.
-    def rendered_text(font, value, scale, color, spacing, width = nil, outline = nil, edge = 0, vertical = false)
-      key = [font, -value, scale, Tessel::Color.pack(color), spacing, width, @text_align[0], (Tessel::Color.pack(outline) if outline), edge, vertical]
+    def rendered_text(font, value, scale, color, spacing, width = nil, outline = nil, edge = 0, vertical = false, margin = edge)
+      key = [font, -value, scale, Tessel::Color.pack(color), spacing, width, @text_align[0], (Tessel::Color.pack(outline) if outline), edge, vertical, margin]
       @text_images.fetch(key) do
         value = Glyphic::Layout.lines(value, font, width: width, wrap: :word).join("\n") if width && !vertical
-        style = outline ? { outline: outline, outline_width: edge, padding: edge } : {}
+        style = { padding: margin, **(outline ? { outline: outline, outline_width: edge } : {}) }
         image = if vertical
           font.render_vertical(value, color: color, height: width&.floor, line_spacing: spacing, **style)
         else

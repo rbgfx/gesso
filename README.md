@@ -535,8 +535,9 @@ sketch.instance_eval do
 end
 ~~~
 
-`gesso render sketch.rb -o sketch.svg` does this for a sketch without `record_svg`. Texts are pictures
-in the file, with four times the resolution of the canvas. `filter`, `set`, `update_pixels`,
+`gesso render sketch.rb -o sketch.svg` does this for a sketch without `record_svg`. Letters become
+outlines, so the file needs no font. This needs [Glyphic](https://github.com/rbgfx/glyphic) 0.8.0, and texts with
+color emoji are pictures. `filter`, `set`, `update_pixels`,
 `shader_background`, and the blend modes `:add`, `:subtract`, and `:remove` change pixels, so everything
 drawn up to there becomes one picture. The panel of `gui` is left out.
 
