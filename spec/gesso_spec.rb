@@ -1062,6 +1062,19 @@ RSpec.describe Gesso do
     expect { sketch.text_contours("l", 0, 0, spacing: 0) }.to raise_error(ArgumentError, /spacing/)
   end
 
+  it "explains mistakes in shapes, pictures, filters, and files" do
+    sketch = Gesso::Sketch.new(width: 4, height: 4)
+    expect { sketch.vertex 1, 2 }.to raise_error(RuntimeError, "vertex requires begin_shape")
+    expect { sketch.curve_vertex 1, 2 }.to raise_error(RuntimeError, "curve_vertex requires begin_shape")
+    expect { sketch.quadratic_vertex 1, 2, 3, 4 }.to raise_error(RuntimeError, /requires a vertex/)
+    expect { sketch.end_shape }.to raise_error(RuntimeError, "end_shape requires begin_shape")
+    expect { sketch.image "a.png", 0, 0 }.to raise_error(TypeError, /load_image.*got "a\.png"/)
+    expect { sketch.filter :blur }.to raise_error(ArgumentError, /wrong number of arguments/)
+    expect { sketch.save "a.gif" }.to raise_error(ArgumentError, /save_gif/)
+    sketch.record_svg
+    expect { sketch.image nil, 0, 0 }.to raise_error(TypeError, /load_image/)
+  end
+
   it "draws a shape of contours only" do
     sketch = Gesso::Sketch.new(width: 12, height: 12)
     sketch.no_stroke

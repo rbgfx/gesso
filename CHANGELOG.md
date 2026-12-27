@@ -2,6 +2,7 @@
 
 ## [Unreleased]
 
+- Explain `vertex` without `begin_shape`, the name of a file in place of a picture in `image`, missing values of a `filter`, and `save` with a GIF.
 - Get the outlines of letters with `text_contours`, to bend them or to draw along them. It needs Glyphic 0.8.0.
 - Write SVG files, which stay sharp in any size, with `record_svg` and `save "sketch.svg"`, or with `gesso render sketch.rb -o sketch.svg`.
 - Keep the marks of high letters, such as the ring of `Å`, in text that is centered, wrapped, or outlined.

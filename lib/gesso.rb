@@ -514,12 +514,14 @@ module Gesso
     end
 
     def vertex(x, y)
+      raise RuntimeError, "vertex requires begin_shape" unless @shape
+
       @shape << [x, y]
       draw_shape_part if @shape_kind
     end
 
     def bezier_vertex(control_x1, control_y1, control_x2, control_y2, x, y)
-      raise RuntimeError, "bezier_vertex requires a vertex before it" if @shape.empty?
+      raise RuntimeError, "bezier_vertex requires a vertex before it" if @shape.nil? || @shape.empty?
       require_outline("bezier_vertex")
 
       @shape.concat(bezier_points(@shape.last, [control_x1, control_y1], [control_x2, control_y2], [x, y]).drop(1))
@@ -527,7 +529,7 @@ module Gesso
 
     # Its two bezier_vertex controls lie two thirds of the way from each end to the control.
     def quadratic_vertex(control_x, control_y, x, y)
-      raise RuntimeError, "quadratic_vertex requires a vertex before it" if @shape.empty?
+      raise RuntimeError, "quadratic_vertex requires a vertex before it" if @shape.nil? || @shape.empty?
 
       controls = [@shape.last, [x, y]].map { |end_x, end_y| [end_x + (control_x - end_x) * 2 / 3.0, end_y + (control_y - end_y) * 2 / 3.0] }
       bezier_vertex(*controls.flatten, x, y)
@@ -535,6 +537,8 @@ module Gesso
 
     # The curve passes through every point except the first and the last, which only set its direction.
     def curve_vertex(x, y)
+      raise RuntimeError, "curve_vertex requires begin_shape" unless @shape
+
       require_outline("curve_vertex")
       @curve = [*@curve.last(3), [x, y]]
       return if @curve.length < 4
@@ -546,6 +550,8 @@ module Gesso
     end
 
     def end_shape(close: true)
+      raise RuntimeError, "end_shape requires begin_shape" unless @shape
+
       end_contour
       return @shape = nil if @shape_kind # Its parts are drawn already.
 
@@ -641,7 +647,7 @@ module Gesso
     def image(source, x, y, width = nil, height = nil, *part)
       raise ArgumentError, "a part of an image needs its left, top, width, and height" unless [0, 4].include?(part.length)
 
-      source = source.canvas if source.is_a?(Sketch)
+      source = picture(source)
       tint = @tint if @tint != [255, 255, 255, 255]
       return image_beyond_canvas(source, x, y, width, height, tint, part) if width && height && width.positive? && width * height > IMAGE_CACHE_PIXELS
 
@@ -684,7 +690,8 @@ module Gesso
       end
       raise ArgumentError, "unknown filter: #{name}" unless Retouch::Pipeline::OPERATIONS.include?(name.to_sym)
 
-      result = Retouch::Operations.public_send(name, @canvas, *arguments, **options)
+      # The pipeline explains wrong arguments.
+      result = Retouch::Pipeline.new(@canvas).public_send(name, *arguments, **options).to_image
       raise ArgumentError, "#{name} changes the size of the canvas" unless [result.width, result.height] == [@width, @height]
 
       @canvas = result
@@ -702,7 +709,9 @@ module Gesso
     # Phones store many photos sideways.
     def load_image(path) = Tessel.read(path).then { |image| image.respond_to?(:upright) ? image.upright : image }
     def save(path)
-      raise ArgumentError, "an SVG file needs record_svg before the first shape" if File.extname(path).downcase == ".svg"
+      extension = File.extname(path).downcase
+      raise ArgumentError, "an SVG file needs record_svg before the first shape" if extension == ".svg"
+      raise ArgumentError, "save writes one picture; save_gif records an animation" if extension == ".gif"
 
       @canvas.write(path)
     end
@@ -1044,6 +1053,13 @@ module Gesso
     end
 
     def translation_only? = @matrix.first(4) == [1.0, 0.0, 0.0, 1.0]
+
+    def picture(source)
+      source = source.canvas if source.is_a?(Sketch)
+      raise TypeError, "image takes a picture from load_image or create_graphics, got #{source.inspect}" unless source.is_a?(Tessel::Image)
+
+      source
+    end
 
     # Sketches draw the same pictures in every frame, so the scaled and tinted ones are kept until the source changes.
     # Strings that share their memory compare at once.

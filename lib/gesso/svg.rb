@@ -76,7 +76,7 @@ module Gesso
 
     def image(source, x, y, width = nil, height = nil, *part)
       note do
-        picture = source.is_a?(Sketch) ? source.canvas : source
+        picture = picture(source)
         picture = prepared(picture, nil, nil, @tint, part) if @tint || part.length == 4
         drawn_width, drawn_height = width && height ? [width, height] : [picture.width, picture.height]
         left, top = @image_mode == :center ? [x - drawn_width / 2.0, y - drawn_height / 2.0] : [x, y]
