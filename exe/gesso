@@ -17,7 +17,7 @@ HELP = <<~TEXT
   #{USAGE}
 
   render writes PNG frames to the folder PATH, out by default. A PATH that ends in .gif or .apng gets
-  an animation, which needs the flipbook gem, and one that ends in .png or .jpg gets the last frame.
+  an animation, which needs the flipbook gem, and one that ends in .png, .jpg, or .svg gets the last frame.
   With -o -, that frame goes to the standard output as a PNG.
   --fps sets the speed of an animation. The default is the frame rate of the sketch, but at most 50.
 TEXT
@@ -51,7 +51,7 @@ end
 path = ARGV.shift
 abort USAGE unless path
 # Other arguments are left to the sketch, which can read ARGV.
-image = ARGV.grep(/\.(png|jpe?g|gif|apng)\z/i).first
+image = ARGV.grep(/\.(png|jpe?g|svg|gif|apng)\z/i).first
 abort "gesso: unexpected argument: #{image}; name the output with -o" if image
 abort "gesso: no such file: #{path}" unless File.file?(path)
 abort "gesso: --frames must be positive" if frames && !frames.positive?
@@ -71,6 +71,7 @@ begin
   Gesso::Auto.sync!
   sketch = Gesso::Auto.sketch
   if command == "render"
+    sketch.record_svg if output && File.extname(output).downcase == ".svg"
     output ||= "out"
     sketch.prepare!
     frames ||= sketch.gif_frames_remaining || 1
@@ -96,7 +97,7 @@ begin
       writer.open(output, width: sketch.width, height: sketch.height, **jobs) do |animation|
         frames.times { animation.add(sketch.frame, delay:) }
       end
-    when ".png", ".jpg", ".jpeg"
+    when ".png", ".jpg", ".jpeg", ".svg"
       frames.times { sketch.frame }
       sketch.save(output)
     else

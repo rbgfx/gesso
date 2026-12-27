@@ -80,6 +80,7 @@ module Gesso
 
     def load_image: (path) -> Tessel::Image
     def save: (path) -> String
+    def record_svg: () -> untyped
     def get: (Numeric x, Numeric y) -> [Integer, Integer, Integer, Integer]?
     def set: (Numeric x, Numeric y, untyped value) -> untyped
 

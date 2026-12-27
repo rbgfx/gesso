@@ -517,6 +517,29 @@ draw do
 end
 ~~~
 
+### SVG files
+
+An SVG file stays sharp in any size, for example for a print or a pen plotter. `record_svg`
+notes the shapes that follow, and `save` writes them:
+
+~~~ruby
+require "gesso"
+
+sketch = Gesso::Sketch.new(width: 400, height: 400, seed: 7)
+sketch.instance_eval do
+  record_svg
+  background "#fffbeb"
+  no_fill
+  40.times { |index| rect 40 + index * 4, 40 + index * 4, 160, 160, random(80) }
+  save "squares.svg"
+end
+~~~
+
+`gesso render sketch.rb -o sketch.svg` does this for a sketch without `record_svg`. Texts are pictures
+in the file, with four times the resolution of the canvas. `filter`, `set`, `update_pixels`,
+`shader_background`, and the blend modes `:add`, `:subtract`, and `:remove` change pixels, so everything
+drawn up to there becomes one picture. The panel of `gui` is left out.
+
 ## Methods
 
 | Purpose | Methods |
@@ -526,7 +549,7 @@ end
 | Shapes | `point`, `line`, `rect`, `square`, `circle`, `ellipse`, `triangle`, `quad`, `arc`, `bezier`, `bezier_point`, `bezier_angle`, `begin_shape`, `vertex`, `bezier_vertex`, `quadratic_vertex`, `curve_vertex`, `begin_contour`, `end_contour`, `end_shape` |
 | Style | `background`, `fill`, `no_fill`, `stroke`, `no_stroke`, `stroke_weight`, `stroke_cap`, `stroke_join`, `stroke_dash`, `rect_mode`, `ellipse_mode`, `color_mode`, `color`, `lerp_color`, `linear_gradient`, `radial_gradient`, `blend_mode`, `clip`, `smooth`, `no_smooth` |
 | Text | `text`, `text_size`, `text_align`, `text_leading`, `text_width`, `text_ascent`, `text_descent`, `text_font` |
-| Images | `load_image`, `image`, `image_mode`, `tint`, `no_tint`, `create_graphics`, `filter`, `get`, `set`, `load_pixels`, `pixels`, `update_pixels`, `save`, `save_gif`, `gif_frames_remaining`, `shader_background` |
+| Images | `load_image`, `image`, `image_mode`, `tint`, `no_tint`, `create_graphics`, `filter`, `get`, `set`, `load_pixels`, `pixels`, `update_pixels`, `save`, `record_svg`, `save_gif`, `gif_frames_remaining`, `shader_background` |
 | Transforms | `translate`, `rotate`, `scale`, `shear_x`, `shear_y`, `apply_matrix`, `push`, `pop`, `reset_matrix` |
 | Numbers | `random`, `random_gaussian`, `random_seed`, `noise`, `noise_seed`, `noise_detail`, `map`, `lerp`, `constrain`, `dist`, `degrees`, `radians` |
 
@@ -545,10 +568,11 @@ Some of them differ from Processing:
 gesso run examples/bubbles.rb
 gesso render examples/bubbles.rb --frames 120 -o bubbles.gif
 gesso render examples/bubbles.rb --frames 120 -o last.png
+gesso render examples/bubbles.rb --frames 120 -o last.svg
 gesso render examples/bubbles.rb --frames 3 -o frames
 ~~~
 
-The file describes its sketch at its top level or with `Gesso.run`. `render` draws without a window. The name after `-o` selects what it writes: an animation for `.gif` and `.apng`, which need the [Flipbook](https://github.com/rbgfx/flipbook) gem, the last frame for `.png` and `.jpg`, or a folder of PNG frames. `--fps 25` sets the speed of an animation. `-o -` writes the last frame to the standard output as a PNG, for example for `| termvas view -`, which shows it in the terminal.
+The file describes its sketch at its top level or with `Gesso.run`. `render` draws without a window. The name after `-o` selects what it writes: an animation for `.gif` and `.apng`, which need the [Flipbook](https://github.com/rbgfx/flipbook) gem, the last frame for `.png`, `.jpg`, and `.svg`, or a folder of PNG frames. `--fps 25` sets the speed of an animation. `-o -` writes the last frame to the standard output as a PNG, for example for `| termvas view -`, which shows it in the terminal.
 
 `gesso run examples/bubbles.rb --backend terminal` runs the sketch in the terminal instead of a window, also over SSH and with the mouse. It needs the [Termvas](https://github.com/rbgfx/termvas) gem and [RBGL](https://github.com/rbgfx/rbgl) 1.5.0 or newer. Ctrl-C ends it.
 

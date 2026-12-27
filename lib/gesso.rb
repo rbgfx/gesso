@@ -699,7 +699,19 @@ module Gesso
 
     # Phones store many photos sideways.
     def load_image(path) = Tessel.read(path).then { |image| image.respond_to?(:upright) ? image.upright : image }
-    def save(path) = @canvas.write(path)
+    def save(path)
+      raise ArgumentError, "an SVG file needs record_svg before the first shape" if File.extname(path).downcase == ".svg"
+
+      @canvas.write(path)
+    end
+
+    # Notes all shapes from here on, so that save can write them as an SVG file.
+    def record_svg
+      require_relative "gesso/svg"
+      extend(SVG)
+      record_svg
+    end
+
     def save_gif(path, frames: 120, fps: frame_rate, loop: true)
       raise ArgumentError, "a GIF recording is already active" if @gif_recorder
       raise TypeError, "frames must be an Integer" unless frames.is_a?(Integer)

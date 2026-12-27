@@ -1021,6 +1021,84 @@ RSpec.describe Gesso do
     expect(edges.call(:left, outline: "#f00")).to match([left[0] - 1, left[1] + 1, left[2] - 1, left[3] + 1])
   end
 
+  describe "SVG files" do
+    let(:sketch) { Gesso::Sketch.new(width: 60, height: 40, seed: 1).tap(&:record_svg) }
+
+    def shapes = sketch.to_svg.lines(chomp: true).grep(/\A<(?!\/|svg|defs)/)
+
+    it "notes shapes with their places, colors, and strokes" do
+      sketch.background "#fff"
+      sketch.translate 10, 5
+      sketch.scale 2
+      sketch.fill "#ff000080"
+      sketch.rect 0, 0, 10, 5
+      sketch.no_stroke
+      sketch.blend_mode :multiply
+      sketch.circle 5, 5, 2
+      sketch.stroke "#00f"
+      sketch.stroke_weight 4
+      sketch.stroke_dash 10, 6
+      sketch.blend_mode :blend
+      sketch.line 0, 0, 10, 0
+
+      expect(shapes).to match([
+        '<rect width="100%" height="100%" fill="#ffffff"/>',
+        '<path d="M10 5L30 5L30 15L10 15Z" fill="#ff0000" fill-opacity="0.502" stroke="#000000" stroke-width="1" stroke-linecap="round" stroke-linejoin="round"/>',
+        start_with('<path d="M24 15C24 17.209 22.209 19 20 19C') & end_with('Z" fill="#ff0000" fill-opacity="0.502" style="mix-blend-mode:multiply"/>'),
+        '<path d="M10 5L30 5" fill="none" stroke="#0000ff" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="6 10" stroke-dashoffset="-2"/>'
+      ])
+    end
+
+    it "draws the same canvas as without a record" do
+      draw = lambda do |target|
+        target.background target.linear_gradient(0, 0, 60, 0, "#fff", "#f80")
+        target.text "Abc", 2, 2
+        target.push { target.rotate(0.2); target.image Tessel::Image.new(4, 4, fill: "#0af"), 20, 4, 12, 12 }
+        target.image_mode :center
+        target.image Tessel::Image.new(4, 4, fill: "#a0f"), 50, 30, 12, 12
+        target.clip(30, 10, 20, 20) { target.ellipse 25, 5, 20, 20 }
+        target.blend_mode :subtract
+        target.arc 40, 30, 20, 20, 0, 3, :pie
+      end
+      plain = Gesso::Sketch.new(width: 60, height: 40, seed: 1).tap(&draw)
+      draw.call(sketch)
+
+      expect(sketch.canvas.bytes).to eq(plain.canvas.bytes)
+    end
+
+    it "keeps pictures once and clips what a block draws" do
+      picture = Tessel::Image.new(4, 4, fill: "#0af")
+      sketch.image picture, 1, 2
+      sketch.image picture, 10, 2, 8, 8
+      sketch.clip(30, 10, 20, 20) { sketch.point 31, 11 }
+
+      expect(sketch.to_svg.scan("<image").length).to eq(1)
+      expect(shapes.grep(/<use/)).to match([include('matrix(1 0 0 1 1 2)'), include('matrix(2 0 0 2 10 2)')])
+      expect(sketch.to_svg).to match(%r{<clipPath id="(d\d)" ><rect x="30" y="10" width="20" height="20"/></clipPath>.*<g clip-path="url\(#\1\)">\n<path d="M31 11L31 11"[^\n]*\n</g>}m)
+    end
+
+    it "replaces what is there by a picture when pixels change, and by nothing at a new background" do
+      sketch.circle 20, 20, 5
+      sketch.set 1, 1, "#f00"
+      sketch.line 0, 0, 5, 5
+      expect(shapes.map { |shape| shape[/\A<\w+/] }).to eq(["<image", "<use", "<path"])
+      picture = Tessel.decode(sketch.to_svg[/base64,([^"]+)/, 1].unpack1("m0"))
+      expect([picture[1, 1], picture[20, 20], picture[3, 3]]).to eq([[255, 0, 0, 255], [255, 255, 255, 255], [0, 0, 0, 0]])
+
+      sketch.background 0
+      expect(shapes).to eq(['<rect width="100%" height="100%" fill="#000000"/>'])
+    end
+
+    it "asks for a record before it saves" do
+      Dir.mktmpdir do |directory|
+        path = File.join(directory, "sketch.svg")
+        expect { Gesso::Sketch.new.save(path) }.to raise_error(ArgumentError, /record_svg/)
+        expect(sketch.save(path)).to eq(path)
+        expect(File.read(path)).to start_with('<svg xmlns="http://www.w3.org/2000/svg" width="60" height="40"')
+      end
+    end
+  end
+
   it "keeps a large ellipse fill inside its outline" do
     sketch = Gesso::Sketch.new(width: 820, height: 820)
     sketch.background(0)
@@ -1708,11 +1786,12 @@ RSpec.describe Gesso do
     it "writes the kind of file that the output is named after" do
       sketch = "size 8, 4\ndraw { background frame_count * 40 }\n"
       Dir.mktmpdir do |directory|
-        paths = %w[a.gif b.APNG new/c.png d.jpg].map { |name| File.join(directory, name) }
+        paths = %w[a.gif b.APNG new/c.png d.jpg e.svg].map { |name| File.join(directory, name) }
         paths.each { |path| expect(gesso("render", "sketch.rb", "--frames", "3", "-o", path, sketch:).first(3)).to eq(["", true, []]) }
         expect(Flipbook.read(paths[0]).map { |frame| frame[0, 0][0] }).to eq([0, 40, 80])
         expect(File.binread(paths[1]).scan("fcTL").length).to eq(3)
-        expect(paths.last(2).map { |path| Tessel.read(path)[0, 0][0] }).to all(be_within(2).of(80))
+        expect(File.read(paths.last)).to include('fill="#505050"')
+        expect(paths[2, 2].map { |path| Tessel.read(path)[0, 0][0] }).to all(be_within(2).of(80))
 
         gesso("render", "sketch.rb", "--frames", "2", "--fps", "4", "-o", paths[0], sketch:)
         hundredths = File.binread(paths[0]).scan(/\x21\xF9\x04.(..)/mn).flatten.map { |bytes| bytes.unpack1("v") }
