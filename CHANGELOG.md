@@ -1,5 +1,9 @@
 # Changelog
 
+## [Unreleased]
+
+- Print errors of the command also with `RUBYOPT=-W0`, which turns warnings off.
+
 ## [0.10.0] - 2026-12-28
 
 - Move dashes along their path with `stroke_dash 8, 4, offset: frame_count`, for dashes that walk around a shape or lines that draw themselves.

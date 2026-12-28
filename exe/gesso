@@ -30,7 +30,7 @@ elsif %w[--version -v].include?(command)
   puts Gesso::VERSION
   exit
 elsif !%w[render run].include?(command)
-  warn USAGE
+  $stderr.puts USAGE
   exit 1
 end
 
@@ -118,6 +118,6 @@ rescue StandardError => error
   end
   # Without a place in the sketch, the output cannot be written.
   abort "gesso: #{error.message.sub(/ @ \w+(?= - )/, "")}" if place.nil? && error.is_a?(SystemCallError)
-  warn "gesso: #{place.path.delete_prefix(folder)}:#{place.lineno}: #{File.readlines(place.absolute_path)[place.lineno - 1].strip}" if place
+  $stderr.puts "gesso: #{place.path.delete_prefix(folder)}:#{place.lineno}: #{File.readlines(place.absolute_path)[place.lineno - 1].strip}" if place
   raise
 end
