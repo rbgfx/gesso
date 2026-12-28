@@ -1221,6 +1221,97 @@ RSpec.describe Gesso do
       end
     end
 
+    # The left, top, right, and bottom end and the area of what the paths of the file fill.
+    def filled_by_paths
+      contours = shapes.grep(/<path/).flat_map do |shape|
+        a, b, c, d, e, f = shape[/transform="matrix\(([^)]+)/, 1]&.split&.map(&:to_f) || [1, 0, 0, 1, 0, 0]
+        shape[/ d="([^"]+)/, 1].scan(/M[^M]+/).map do |contour|
+          contour.scan(/([MLQCHV])([^A-Z]+)/).each_with_object([]) do |(command, numbers), points|
+            numbers = numbers.scan(/-?[\d.]+/).map(&:to_f)
+            numbers = [numbers, points.last[1]].flatten if command == "H"
+            numbers = [points.last[0], numbers].flatten if command == "V"
+            next points.concat(numbers.each_slice(2).to_a) if %w[M L H V].include?(command)
+
+            numbers.each_slice(command == "Q" ? 4 : 6) do |part|
+              controls = [points.last, *part.each_slice(2)]
+              (1..8).each do |step|
+                line = controls
+                line = line.each_cons(2).map { |from, to| from.zip(to).map { |one, other| one + (other - one) * step / 8.0 } } while line.length > 1
+                points << line.first
+              end
+            end
+          end.map { |x, y| [a * x + c * y + e, b * x + d * y + f] }
+        end
+      end
+      xs, ys = contours.flatten(1).transpose
+      [xs.min, ys.min, xs.max, ys.max, contours.sum { |points| points.zip(points.rotate).sum { |(x, y), (next_x, next_y)| x * next_y - next_x * y } / 2 }.abs]
+    end
+
+    def filled_on_canvas
+      alphas = sketch.canvas.bytes.unpack("x3C" + "x3C" * (sketch.width * sketch.height - 1))
+      xs, ys = alphas.each_index.select { |index| alphas[index] > 100 }.map { |index| index.divmod(sketch.width).reverse }.transpose
+      [xs.min, ys.min, xs.max + 1, ys.max + 1, alphas.sum / 255.0]
+    end
+
+    {
+      "a circle" => ->(sketch) { sketch.circle 30, 20, 15 },
+      "an ellipse from its corner" => ->(sketch) { sketch.ellipse_mode(:corner).then { sketch.ellipse 5, 3, 40, 20 } },
+      "an ellipse by its radius" => ->(sketch) { sketch.ellipse_mode(:radius).then { sketch.ellipse 30, 20, 25, 10 } },
+      "a turned rectangle" => ->(sketch) { sketch.push { sketch.translate(30, 5).then { sketch.rotate 0.5 }.then { sketch.rect 0, 0, 20, 15 } } },
+      "text" => ->(sketch) { sketch.text "Hbx", 3, 5 },
+      "large text" => ->(sketch) { sketch.text_size(30).then { sketch.text "Hb", 3, 2 } },
+      "text with a distance of its lines" => ->(sketch) { sketch.text_leading(20).then { sketch.text "HH\nHH", 3, 2 } },
+      "text on the right" => ->(sketch) { sketch.text_align(:right).then { sketch.text "HHHH\nH", 55, 2 } },
+      "text in the middle" => ->(sketch) { sketch.text_align(:center, :center).then { sketch.text "HHH\nH", 30, 20 } },
+      "text with a width" => ->(sketch) { sketch.text "HH HH HH", 3, 2, 30 },
+      "vertical text" => ->(sketch) { sketch.text "HHH", 30, 2, vertical: true }
+    }.each do |name, draw|
+      it "fills the same place and area as on the canvas with #{name}" do
+        require "glyphic"
+        skip "needs Glyphic 0.8" if name.include?("text") && !Glyphic.const_defined?(:Contours)
+        sketch.no_stroke
+        sketch.fill 0
+        draw.call(sketch)
+        *places, area = filled_by_paths
+        *expected, pixels = filled_on_canvas
+
+        # Small letters stand on whole pixels of the canvas.
+        places.zip(expected).each { |place, other| expect(place).to be_within(1.5).of(other), "#{places} instead of #{expected}" }
+        expect(area).to be_within(0.25 * pixels).of(pixels)
+      end
+    end
+
+    it "writes gradients with their places and colors" do
+      sketch.no_stroke
+      sketch.fill sketch.linear_gradient(5, 6, 45, 7, "#f00", "#00ff0080", "#00f")
+      sketch.rect 0, 0, 50, 30
+      sketch.fill sketch.radial_gradient(20, 10, 8, "#fff", "#000")
+      sketch.rect 0, 0, 50, 30
+
+      linear, radial = sketch.to_svg.scan(/<(?:linear|radial)Gradient.*/)
+      expect(linear).to include('x1="5" y1="6" x2="45" y2="7"', '<stop offset="0" stop-color="#ff0000"/>', '<stop offset="0.5" stop-color="#00ff00" stop-opacity="0.502"/>', '<stop offset="1" stop-color="#0000ff"/>')
+      expect(radial).to include('cx="20" cy="10" r="8"')
+      expect(shapes.filter_map { |shape| shape[/fill="url\(#(\w+)\)"/, 1] }).to eq([linear, radial].map { |gradient| gradient[/id="(\w+)"/, 1] })
+    end
+
+    it "places a picture by its mode, and writes a part of it or a tint into the file" do
+      picture = Tessel::Image.new(4, 2, fill: "#fff").fill_rect(2, 0, 2, 2, "#0f0")
+      sketch.image_mode :center
+      sketch.image picture, 30, 20
+      sketch.image picture, 30, 20, 8, 8
+      sketch.image_mode :corner
+      sketch.tint "#f00"
+      sketch.image picture, 1, 2
+      sketch.no_tint
+      sketch.image picture, 1, 2, 4, 4, 2, 0, 2, 2
+      sketch.image Tessel::Image.new(0, 3), 1, 2
+
+      expect(shapes.grep(/<use/).map { |shape| shape[/matrix\(([^)]+)/, 1] }).to eq(["1 0 0 1 28 19", "2 0 0 4 26 16", "1 0 0 1 1 2", "2 0 0 2 1 2"])
+      whole, tinted, part = sketch.to_svg.scan(/base64,([^"]+)/).flatten.map { |bytes| Tessel.decode(bytes.unpack1("m0")) }
+      expect([whole[0, 0], tinted[0, 0], tinted[3, 0]]).to eq([[255, 255, 255, 255], [255, 0, 0, 255], [0, 0, 0, 255]])
+      expect([part.width, part.height, part[0, 0]]).to eq([2, 2, [0, 255, 0, 255]])
+    end
+
     it "asks for a record before it saves" do
       Dir.mktmpdir do |directory|
         path = File.join(directory, "sketch.svg")
