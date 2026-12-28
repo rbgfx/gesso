@@ -3,6 +3,7 @@
 ## [Unreleased]
 
 - Print errors of the command also with `RUBYOPT=-W0`, which turns warnings off.
+- Take one number as a gray also in `color_mode :hsb`. `background 100` was green there, because the number was the hue and the saturation too.
 
 ## [0.10.0] - 2026-12-28
 

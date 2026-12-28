@@ -976,7 +976,9 @@ module Gesso
       alpha = args.length.even? ? args.last : @color_ranges[3]
       return Paint.new([*Tessel::Color.pack(args.first).bytes.first(3), scale_color(alpha, @color_ranges[3])]) if args.first.is_a?(String)
 
-      channels = args.length <= 2 ? [args[0]] * 3 : args.first(3)
+      # A gray has no hue and no saturation.
+      gray = @color_mode == :hsb ? [0, 0, args[0]] : [args[0]] * 3
+      channels = args.length <= 2 ? gray : args.first(3)
       channels = if @color_mode == :hsb
         hsb_to_rgb(channels).map { |value| (value * 255.0).round }
       else
