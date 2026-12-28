@@ -1583,7 +1583,7 @@ module Gesso
         position = @dash_offset unless first == ending
         ending = last
         length = Math.hypot(last[0] - first[0], last[1] - first[1])
-        next [[first, last]] if length.zero?
+        next (segments.one? ? [[first, last]] : []) if length.zero? # A point, or a corner that is there twice.
 
         start = position
         position += length
@@ -1698,7 +1698,8 @@ module Gesso
       def self.run(sketch, backend: :auto, frames: nil, output_dir: ".")
         require "rbgl"
         sketch.prepare!
-        options = backend.to_sym == :file ? { format: :ppm, max_frames: frames || 1, output_dir: output_dir } : {}
+        backend = backend.to_sym
+        options = backend == :file ? { format: :ppm, max_frames: frames || 1, output_dir: output_dir } : {}
         window = RBGL::GUI::Window.new(width: sketch.width, height: sketch.height, title: sketch.title, backend: backend, **options)
         until window.should_close?
           sketch.apply_window_settings(window)
@@ -1708,7 +1709,7 @@ module Gesso
           Array(window.poll_events_raw).each { |event| sketch.handle(sketch_event(event, sketch, window)) }
           window.set_pixels(fit(sketch.frame, window).bytes)
           delay = 1.0 / sketch.frame_rate - (Process.clock_gettime(Process::CLOCK_MONOTONIC) - started)
-          sleep(delay) if delay.positive? && backend.to_sym != :file
+          sleep(delay) if delay.positive? && backend != :file
         end
         completed = true
       ensure
