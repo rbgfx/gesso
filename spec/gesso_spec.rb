@@ -1264,7 +1264,8 @@ RSpec.describe Gesso do
       "text on the right" => ->(sketch) { sketch.text_align(:right).then { sketch.text "HHHH\nH", 55, 2 } },
       "text in the middle" => ->(sketch) { sketch.text_align(:center, :center).then { sketch.text "HHH\nH", 30, 20 } },
       "text with a width" => ->(sketch) { sketch.text "HH HH HH", 3, 2, 30 },
-      "vertical text" => ->(sketch) { sketch.text "HHH", 30, 2, vertical: true }
+      "vertical text" => ->(sketch) { sketch.text "HHH", 30, 2, vertical: true },
+      "text in columns of a height" => ->(sketch) { sketch.text "HH HH", 30, 2, 26, vertical: true }
     }.each do |name, draw|
       it "fills the same place and area as on the canvas with #{name}" do
         require "glyphic"

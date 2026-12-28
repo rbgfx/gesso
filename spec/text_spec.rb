@@ -95,6 +95,32 @@ RSpec.describe "Text" do
     end
   end
 
+  it "draws any value, in every mode and at every size" do
+    expect(ink(draw { text 42, 5, 6 })).to eq(ink(draw { text "42", 5, 6 }))
+    normal, added = %i[blend add].map { |mode| draw { translate 7, 12; blend_mode mode; fill 200, 100, 50; text "Hi", 3, 5 }.canvas.bytes }
+    expect(added).to eq(normal)
+    expect { draw { text_size 0.1; text ".", 5, 5; text "Hi", 5, 5 } }.not_to raise_error
+    skip "needs Glyphic 0.8" unless Glyphic.const_defined?(:Contours)
+    # The width of columns is their height, and does not break lines like those of a row.
+    letters = ink(draw { fill 255; text "HH HH", 60, 2, 60, vertical: true })
+    expect(letters).to eq(ink(draw { fill 255; text "HH HH", 60, 2, vertical: true }))
+  end
+
+  it "loads a font in 16 pixels unless a size is given" do
+    font = Glyphic.default
+    sizes = []
+    allow(Glyphic).to receive(:load) { |_path, size:, **| sizes << size; font }
+    draw { text_font "a.ttf" }
+    draw { text_font "a.ttf", size: 20.5 }
+    draw { text_size 12; text_font "a.ttf" }
+    expect(sizes).to eq([16, 20.5, 12])
+  end
+
+  it "warns about ten characters at most, and not about marks alone" do
+    expect { draw { text "一二三四五六七八九十百千", 0, 0 } }.to output(/ for 一 二 三 四 五 六 七 八 九 十; [^百]*\z/).to_stderr
+    expect { draw { text "a\u200B\u0300", 0, 0 } }.not_to output.to_stderr
+  end
+
   it "explains wrong values" do
     helper = draw {}
     { [:text_size, 0] => "text size must be positive", [:text_leading, -1] => "text leading must be positive", [:text_leading, Float::INFINITY] => "text leading must be positive",

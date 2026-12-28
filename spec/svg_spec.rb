@@ -60,11 +60,37 @@ RSpec.describe "SVG" do
     expect(shapes(record { ellipse 5, 5, 0, 9; ellipse 5, 5, 9, 0; ellipse 5, 5, -4, 9 })).to eq([])
   end
 
+  it "writes letters at their place, with an outline around them" do
+    require "glyphic"
+    skip "needs Glyphic 0.8" unless Glyphic.const_defined?(:Contours)
+    written = lambda do |*text, align: :left, size: nil, **options|
+      shapes(record { fill "#f00"; text_align align; text_size size if size; text(*text, **options) }).map do |shape|
+        scale, _, _, down, x, y = shape[/matrix\(([^)]*)/, 1].split.map(&:to_f)
+        left, top = shape[/ d="M([\d.]+)[ ,]([\d.]+)/].scan(/[\d.]+/).map(&:to_f)
+        [[(x + left * scale).round(3), (y + top * down).round(3)], [scale, down], shape[/stroke-width="([^"]*)"/, 1]]
+      end
+    end
+    # The first pixel of an I is one to the right.
+    plain = written.call("I", 3, 5)
+    expect(plain).to match([[[be_between(3, 5), 5], [1, 1], nil]])
+    expect(written.call("I", 3, 5, size: 12).map { |shape| shape[1] }).to eq([[1.333333, 1.333333]])
+    [%w[I left], %w[Hello right], %w[Hello center]].each do |value, align|
+      letters = written.call(value, 30, 5, align: align)
+      [1, 2].each { |width| expect(written.call(value, 30, 5, align: align, outline: "#00f", outline_width: width)).to eq([[*letters[0].first(2), (width * 2).to_s], letters[0]]) }
+    end
+    column = written.call("II", 30, 5, vertical: true)
+    expect(written.call("II", 30, 5, vertical: true, outline: "#00f", outline_width: 2).last).to eq(column.first)
+    # The font of a sketch stays as it was.
+    before, after = [false, true].map { |first| record { text "a", 1, 1 if first; background 0; text "Hi", 20, 10 }.canvas.bytes }
+    expect(before).to eq(after)
+  end
+
   it "gives dashes the ends of the brush" do
     # A brush of 4 covers 2 at each end of a dash, and all of a dash that is shorter.
     attributes = ->(*lengths, **options) { shapes(record { stroke_weight 4; stroke_dash(*lengths, **options); line 0, 0, 50, 0 }).first[/stroke-dash.*(?=\/)/] }
     expect(attributes.call(10, 6)).to eq('stroke-dasharray="6 10" stroke-dashoffset="-2"')
     expect(attributes.call(10, 6, 2, 8, offset: 3)).to eq('stroke-dasharray="6 9 0 11" stroke-dashoffset="1"')
+    expect(attributes.call(1, 5, 2, 5, 9, 5)).to eq('stroke-dasharray="0 6.5 0 8 5 7.5" stroke-dashoffset="-0.5"')
     expect(attributes.call(7)).to eq('stroke-dasharray="3 11" stroke-dashoffset="-2"')
   end
 
@@ -89,6 +115,19 @@ RSpec.describe "SVG" do
     expect(record {}.to_svg).to eq(%(<svg xmlns="http://www.w3.org/2000/svg" width="60" height="40" viewBox="0 0 60 40">\n</svg>\n))
   end
 
+  it "covers the whole canvas with a background in every mode and transform" do
+    drawn = record do
+      blend_mode :multiply
+      translate 5, 6
+      background Tessel::Image.new(30, 20, fill: "#123")
+    end
+    expect(shapes(drawn)).to eq(['<use href="#d1" transform="matrix(2 0 0 2 0 0)"/>'])
+    graded = record { translate 5, 6; scale 2; background linear_gradient(1, 2, 3, 4, "#f00", "#0000fffe") }
+    expect(graded.to_svg).to include('gradientTransform="matrix(1 0 0 1 0 0)"><stop offset="0" stop-color="#ff0000"/><stop offset="1" stop-color="#0000ff" stop-opacity="0.996"/>')
+    thirds = record { scale 1 / 3.0; stroke linear_gradient(0, 0, 9, 9, 0, 255); line 0, 0, 9, 9; image Tessel::Image.new(1, 1), 0, 0 }.to_svg
+    expect(thirds.scan(/ransform="matrix\(([^)]*)/).flatten).to eq(["0.333333 0 0 0.333333 0 0"] * 2)
+  end
+
   it "takes a picture of the canvas for what SVG cannot show" do
     names = ->(sketch) { shapes(sketch).map { |shape| shape[/\A<\w+/] } }
     picture = ->(sketch) { Tessel.decode(sketch.to_svg[/base64,([^"]+)/, 1].unpack1("m0")).bytes }
@@ -99,6 +138,11 @@ RSpec.describe "SVG" do
       expect([picture.call(drawn), shapes(drawn).first[/matrix\([^)]*\)/]]).to eq([before, "matrix(1 0 0 1 0 0)"])
     end
     expect(names.call(record { set 1, 1, "#f00"; background 9 })).to eq(["<rect"])
+    expect(names.call(record { set 1, 1, "#f00" })).to eq(["<use"])
+    expect(names.call(record { set 1, 1, "#f00"; clip(0, 0, 9, 9) { rect 1, 1, 5, 5 } })).to eq(%w[<use <g <path])
+    # What is there already is no part of a mode that comes later.
+    expect(shapes(record { set 1, 1, "#f00"; blend_mode :screen; rect 1, 1, 5, 5 }).map { |shape| shape.include?("screen") }).to eq([false, true])
+    expect(names.call(record { begin_shape; vertex 1, 1; vertex 5, 5; end_shape; triangle 1, 1, 5, 5, 1, 5 })).to eq(["<path"])
     expect(names.call(record { rect 1, 1, 2, 2; size 9, 9; line 0, 0, 1, 1 })).to eq(["<path"])
     expect(record { size 9, 8 }.to_svg).to include('width="9" height="8" viewBox="0 0 9 8"')
   end
