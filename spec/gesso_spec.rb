@@ -1231,6 +1231,27 @@ RSpec.describe Gesso do
       expect(sketch.to_svg).to match(%r{<clipPath id="(d\d)" ><rect x="30" y="10" width="20" height="20"/></clipPath>.*<g clip-path="url\(#\1\)">\n<path d="M31 11L31 11"[^\n]*\n</g>}m)
     end
 
+    it "draws a picture with only a width, and an emoji, at the place of the canvas" do
+      require "glyphic"
+      sketch.image Tessel::Image.new(4, 4, fill: "#0af"), 5, 6, 30
+      emoji = Glyphic::Glyph.new(advance: 6, bearing_x: 1, bearing_y: 5, width: 4, height: 5, alpha: "\xFF".b * 20, image: Tessel::Image.new(4, 5, fill: "#f00"))
+      allow(Glyphic).to receive(:load).and_return(Glyphic::Font.new({ 65 => emoji }, line_height: 8, ascent: 7))
+      sketch.text_font "emoji.ttf"
+      sketch.text_align :left, :top
+      sketch.text "A", 20, 10
+      uses = sketch.to_svg.scan(/<use[^>]*matrix\(([^)]*)\)/).flatten.map { |matrix| matrix.split.map(&:to_f) }
+
+      expect(uses.first).to eq([1, 0, 0, 1, 5, 6])
+      width, slope, slant, height, left, top = uses.last
+      expect([slope, slant]).to eq([0, 0])
+      pictures = sketch.to_svg.scan(/<image id="d\d" width="(\d+)" height="(\d+)"/).map { |sides| sides.map(&:to_i) }
+      # The canvas has the same red pixels as the record.
+      red = 40.times.flat_map { |y| 60.times.filter_map { |x| [x, y] if sketch.canvas[x, y] == [255, 0, 0, 255] } }
+      picture = Tessel.decode(sketch.to_svg.scan(/base64,([^"]+)/).last.first.unpack1("m0"))
+      covered = pictures.last[1].times.flat_map { |y| pictures.last[0].times.filter_map { |x| [left + (x * width), top + (y * height)] if picture[x, y][3] > 0 } }
+      expect(covered.transpose.map { |places| places.minmax.map(&:floor) }).to eq(red.transpose.map(&:minmax))
+    end
+
     it "replaces what is there by a picture when pixels change, and by nothing at a new background" do
       sketch.circle 20, 20, 5
       sketch.set 1, 1, "#f00"
