@@ -112,6 +112,22 @@ RSpec.describe Gesso do
     expect(sketch.canvas[7, 1]).to eq([0, 0, 0, 0])
   end
 
+  it "keeps what it recorded when the window closes early, but not when the sketch fails" do
+    Dir.mktmpdir do |directory|
+      record = lambda do |name, fails|
+        sketch = Gesso::Sketch.new(width: 2, height: 1)
+        sketch.setup { sketch.save_gif(File.join(directory, name), frames: 9, fps: 10) }
+        sketch.draw { fails && sketch.frame_count == 1 ? raise("drawing failed") : sketch.background(sketch.frame_count * 100) }
+        Gesso::Runner::Window.run(sketch, backend: :file, frames: 3, output_dir: File.join(directory, "frames"))
+      end
+      record["closed.gif", false]
+
+      expect(Flipbook.read(File.join(directory, "closed.gif")).length).to eq(3)
+      expect { record["failed.gif", true] }.to raise_error("drawing failed")
+      expect(Dir.children(directory).sort).to eq(%w[closed.gif frames])
+    end
+  end
+
   it "presents a sketch through rbgl's file backend" do
     sketch = Gesso::Sketch.new(width: 2, height: 2)
     sketch.draw { sketch.background("#123456") }
