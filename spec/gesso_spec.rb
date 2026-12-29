@@ -149,7 +149,8 @@ RSpec.describe Gesso do
     $LOADED_FEATURES << "webvas.rb"
 
     mouse_presses = 0
-    sketch = Gesso.run(width: 4, height: 3, runner: :web) do
+    sketch = Gesso.run(width: 9, height: 9, runner: :web) do
+      setup { size 4, 3 }
       mouse_pressed { mouse_presses += 1 }
       background "#123456"
     end
@@ -157,6 +158,7 @@ RSpec.describe Gesso do
     expect(sketch.frame_count).to eq(1)
     expect(mouse_presses).to eq(1)
     expect(captured_window.backend.presented).to eq(sketch.canvas.bytes)
+    expect([captured_window.width, captured_window.height]).to eq([4, 3])
   ensure
     $LOADED_FEATURES.delete("webvas.rb")
   end
@@ -2176,5 +2178,87 @@ RSpec.describe Gesso do
     end
     frame = sketch.frame
     expect([frame[19, 15], frame[20, 15]]).to eq([[255, 100, 100, 255], [255, 0, 0, 255]])
+  end
+
+  describe "shapes with hard edges" do
+    def drawn(width = 60, height = 60, &block)
+      sketch = Gesso::Sketch.new(width: width, height: height)
+      sketch.instance_eval(&block)
+      canvas = sketch.canvas
+      height.times.flat_map { |y| width.times.filter_map { |x| [x, y] if canvas[x, y][3].positive? } }
+    end
+
+    it "fill the rows of an ellipse whose middle lies inside" do
+      [[30, 30, 10, 20...40], [30, 30.5, 10, 20..40], [30, 30.25, 10, 20...40], [30, 5, 10, 0...15], [30, 55, 10, 45...60]].each do |x, y, radius, rows|
+        pixels = drawn { no_stroke; circle x, y, radius }
+        expect(pixels.map(&:last).uniq).to eq(rows.to_a), [x, y, radius].inspect
+        distances = pixels.map { |column, row| Math.hypot(column - x, row + 0.5 - y) }
+        expect(distances.max).to be <= radius + 1
+        expect(pixels.length).to be_within(rows.size * 1.5).of(rows.sum { |row| 2 * Math.sqrt([radius**2 - (row + 0.5 - y)**2, 0].max) })
+      end
+    end
+
+    it "outline an ellipse without a gap" do
+      pixels = drawn { no_fill; ellipse 5, 15, 50, 30 }
+      nearest = 360.times.map do |degree|
+        x, y = 30 + 25 * Math.cos(degree * Math::PI / 180), 30 + 15 * Math.sin(degree * Math::PI / 180)
+        pixels.map { |column, row| Math.hypot(column - x, row - y) }.min
+      end
+      expect(nearest.max).to be < 1
+      expect(pixels.map { |column, row| Math.hypot((column - 30) / 25.0, (row - 30) / 15.0) }).to all(be_within(0.08).of(1))
+    end
+
+    it "are cut at the borders as if the canvas went on" do
+      draw = lambda do |sketch, dx, dy|
+        sketch.background(10, 20, 30)
+        sketch.fill(200, 100, 50, 128)
+        sketch.stroke(0, 255, 0, 100)
+        [[1, 3], [1, 17], [4, 0], [5, 23], [9, 11]].each do |weight, shift|
+          sketch.stroke_weight(weight)
+          [[-3, 12], [32, 12], [15, -3], [15, 26], [0, 0], [29, 23], [-20, 12], [60, 12]].each do |x, y|
+            sketch.circle(x + dx, y + dy, 4 + shift / 4)
+            sketch.line(x + dx, y + dy, x + dx + shift - 9, y + dy + 6 - weight)
+          end
+          %i[square round].each { |cap| sketch.stroke_cap(cap) && sketch.line(dx - 8, dy + shift, dx + 38, dy + 23 - shift) }
+        end
+      end
+      small = Gesso::Sketch.new(width: 30, height: 24).tap { |sketch| draw.call(sketch, 0, 0) }
+      large = Gesso::Sketch.new(width: 130, height: 124).tap { |sketch| draw.call(sketch, 50, 50) }
+
+      expect(small.canvas.bytes).to eq(large.canvas.crop(50, 50, 30, 24).bytes)
+    end
+  end
+
+  it "rounds a mixed channel to the nearest number, and leaves an opaque canvas opaque" do
+    mixed = lambda do |mode, below, *above|
+      sketch = Gesso::Sketch.new(width: 4, height: 4)
+      sketch.background(below)
+      sketch.blend_mode(mode)
+      sketch.no_stroke
+      sketch.fill(*above)
+      sketch.rect(0, 0, 4, 4)
+      sketch.get(1, 1)
+    end
+    # 13 * 41 * 61 is the smallest number above half of 255 * 255.
+    expect(mixed[:multiply, 13, 214, 61]).to eq([12, 12, 12, 255])
+    expect(mixed[:screen, 242, 41, 61]).to eq([243, 243, 243, 255])
+
+    [254, 255].each do |alpha|
+      sketch = Gesso::Sketch.new(width: 4, height: 4)
+      sketch.smooth
+      sketch.no_stroke
+      sketch.background(0)
+      sketch.fill(255, alpha)
+      sketch.rect(0, 0, 4, 4)
+      expect(sketch.get(1, 1)).to eq([alpha, alpha, alpha, 255])
+    end
+    sketch = Gesso::Sketch.new(width: 4, height: 4)
+    sketch.smooth
+    sketch.no_stroke
+    sketch.background(0)
+    sketch.blend_mode(:add)
+    sketch.fill(255)
+    sketch.rect(0.5, 0, 2, 4)
+    expect(4.times.map { |x| sketch.get(x, 1).first }).to eq([128, 255, 128, 0])
   end
 end
