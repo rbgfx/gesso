@@ -239,6 +239,27 @@ RSpec.describe Gesso do
     expect(shared).to eq([[window], [:own], [:own], [:own]])
   end
 
+  it "leaves a second button to where the first one went down" do
+    sketch = Gesso::Sketch.new(width: 200, height: 100)
+    seen = []
+    sketch.mouse_pressed { seen << [:press, sketch.mouse_button] }
+    sketch.mouse_released { seen << [:release, sketch.mouse_button] }
+    sketch.gui { |ui| ui.window("Controls", x: 100, y: 0, width: 80, height: 80) { ui.button("Go") } }
+    send = lambda do |type, x = nil, button = nil|
+      sketch.handle({ type: type, x: x, y: 40, button: button }.compact)
+      sketch.frame
+      seen.slice!(0..)
+    end
+    sketch.frame
+
+    expect([send[:mouse_press, 20, 1], send[:mouse_press, 120, 3], send[:mouse_release, 120, 1], send[:mouse_release, 120, 3]]).to eq([[[:press, 1]], [[:press, 3]], [[:release, 1]], [[:release, 3]]])
+    expect([send[:mouse_press, 120, 1], send[:mouse_press, 20, 3], send[:mouse_release, 20, 3]]).to all(be_empty)
+    # A window without focus may never tell that the button went up.
+    send[:mouse_press, 120, 1]
+    send[:blur]
+    expect(send[:mouse_press, 20, 1]).to eq([[:press, 1]])
+  end
+
   it "names the button of the last press or release on the sketch" do
     sketch = Gesso::Sketch.new(width: 200, height: 100)
     seen = []
